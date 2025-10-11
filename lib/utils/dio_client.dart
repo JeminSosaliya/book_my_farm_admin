@@ -40,7 +40,7 @@ class DioClient {
   }
 
   static Dio _createDio() {
-    final dio = Dio(
+    final Dio dio = Dio(
       BaseOptions(
         baseUrl: ApiConfig.BASE_URL,
         connectTimeout: Duration(milliseconds: ApiConfig.CONNECTION_TIMEOUT),
@@ -50,7 +50,7 @@ class DioClient {
           'Accept': 'application/json',
           if (_authToken != null) 'Authorization': 'Bearer $_authToken',
         },
-        validateStatus: (status) {
+        validateStatus: (int? status) {
           return status! < 500;
         },
       ),
@@ -59,7 +59,7 @@ class DioClient {
     // Add interceptors for logging, error handling, etc.
     dio.interceptors.addAll([
       InterceptorsWrapper(
-        onRequest: (options, handler) {
+        onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
           // Ensure auth token is always included in requests if available
           if (_authToken != null) {
             options.headers['Authorization'] = 'Bearer $_authToken';
@@ -72,7 +72,7 @@ class DioClient {
           );
           return handler.next(options);
         },
-        onResponse: (response, handler) {
+        onResponse: (Response response, ResponseInterceptorHandler handler) {
           _logInfo(
             '✅ RESPONSE [${response.statusCode}]: ${response.requestOptions.uri}\n'
             '📥 HEADERS:\n${_prettyJson(response.headers.map)}\n'
@@ -80,7 +80,7 @@ class DioClient {
           );
           return handler.next(response);
         },
-        onError: (DioException e, handler) {
+        onError: (DioException e, ErrorInterceptorHandler handler) {
           String errorMessage =
               '❌ ERROR [${e.type}]: ${e.requestOptions.uri}\n';
           errorMessage +=
@@ -137,7 +137,6 @@ class DioClient {
         },
       ),
     ]);
-
     return dio;
   }
 
@@ -148,41 +147,4 @@ class DioClient {
     }
     _logInfo('🔑 Auth token set: Bearer $token');
   }
-
-  static void clearAuthToken() {
-    _authToken = null;
-    if (_dio != null) {
-      _dio!.options.headers.remove('Authorization');
-    }
-    _logInfo('🔑 Auth token cleared');
-  }
-
-  static void clearInstance() {
-    _dio = null;
-    _logInfo('🗑️ Dio instance cleared');
-  }
-
-  static final Dio dio = Dio(
-      BaseOptions(
-        baseUrl: ApiConfig.BASE_URL,
-        connectTimeout: const Duration(seconds: 5),
-        receiveTimeout: const Duration(seconds: 3),
-        validateStatus: (status) {
-          return status! < 500;
-        },
-      ),
-    )
-    ..interceptors.add(
-      LogInterceptor(
-        request: true,
-        requestHeader: true,
-        requestBody: true,
-        responseHeader: true,
-        responseBody: true,
-        error: true,
-        logPrint: (object) {
-          log('DioClient: $object');
-        },
-      ),
-    );
 }

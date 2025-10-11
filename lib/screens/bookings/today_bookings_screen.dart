@@ -614,7 +614,7 @@ class _BookingCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              DateFormat('MMM').format(booking.checkinDatetime),
+              DateFormat('MMM').format(booking.checkInDatetime),
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
@@ -622,7 +622,7 @@ class _BookingCard extends StatelessWidget {
               ),
             ),
             Text(
-              DateFormat('dd').format(booking.checkinDatetime),
+              DateFormat('dd').format(booking.checkInDatetime),
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -722,7 +722,7 @@ class _BookingCard extends StatelessWidget {
                     Text(
                       DateFormat(
                         'MMM dd, yyyy',
-                      ).format(booking.checkinDatetime),
+                      ).format(booking.checkInDatetime),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -730,7 +730,7 @@ class _BookingCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      DateFormat('hh:mm a').format(booking.checkinDatetime),
+                      booking.checkinTime,
                       style: TextStyle(
                         fontSize: 12,
                         color: colorScheme.onSurfaceVariant.withOpacity(0.7),
@@ -739,11 +739,13 @@ class _BookingCard extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
               Container(
                 height: 40,
                 width: 1,
                 color: colorScheme.onSurfaceVariant.withOpacity(0.2),
               ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -767,7 +769,7 @@ class _BookingCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      DateFormat('hh:mm a').format(booking.checkoutDatetime),
+                      booking.checkoutTime,
                       style: TextStyle(
                         fontSize: 12,
                         color: colorScheme.onSurfaceVariant.withOpacity(0.7),
@@ -850,11 +852,13 @@ class _BookingCard extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
               Container(
                 height: 30,
                 width: 1,
                 color: colorScheme.onSurfaceVariant.withOpacity(0.2),
               ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -878,7 +882,7 @@ class _BookingCard extends StatelessWidget {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            booking.farm.ownerPhone,
+                            booking.farmOwner?.phone??"-",
                             style: TextStyle(
                               fontSize: 14,
                               color: colorScheme.onSurfaceVariant,

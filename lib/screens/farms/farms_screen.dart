@@ -22,7 +22,7 @@ class _FarmsScreenState extends State<FarmsScreen> {
   bool _isLoadingFarms = true;
   int _currentPage = 1;
   bool _hasMore = true;
-  static const int _itemsPerPage = 10;
+  static const int _itemsPerPage = 50;
   bool _isLoadingMore = false;
 
   // Search and filter variables
@@ -139,6 +139,7 @@ class _FarmsScreenState extends State<FarmsScreen> {
                   'normalPrice': farm['normalDiscountedPrice'],
                   'holidayPrice': farm['holidayDiscountedPrice'],
                   'bedrooms': farm['bedrooms'],
+                  'acBedroom': farm['acBedroom'],
                   'capacity': farm['capacity'],
                   'averageRating': farm['averageRating']?.toDouble() ?? 0.0,
                   'status': farm['status'],
@@ -890,21 +891,30 @@ class _FarmCardState extends State<_FarmCard> {
                           milliseconds: 800,
                         ),
                         autoPlayCurve: Curves.fastOutSlowIn,
-                        onPageChanged: (int index,CarouselPageChangedReason reason) {
+                        onPageChanged: (
+                          int index,
+                          CarouselPageChangedReason reason,
+                        ) {
                           setState(() {
                             _currentImageIndex = index;
                           });
                         },
                       ),
                       items:
-                          (widget.farm['images'] as List).map((dynamic imageUrl) {
+                          (widget.farm['images'] as List).map((
+                            dynamic imageUrl,
+                          ) {
                             return Builder(
                               builder: (BuildContext context) {
                                 return Image.network(
                                   _getGoogleDriveImageUrl(imageUrl),
                                   fit: BoxFit.cover,
                                   width: double.infinity,
-                                  errorBuilder: (BuildContext context,Object  error, StackTrace? stackTrace) {
+                                  errorBuilder: (
+                                    BuildContext context,
+                                    Object error,
+                                    StackTrace? stackTrace,
+                                  ) {
                                     return Container(
                                       color: Colors.grey[200],
                                       child: const Center(
@@ -929,7 +939,7 @@ class _FarmCardState extends State<_FarmCard> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children:
                         (widget.farm['images'] as List).asMap().entries.map((
-                          MapEntry<int,dynamic> entry,
+                          MapEntry<int, dynamic> entry,
                         ) {
                           return Container(
                             width: 8.0,
@@ -1085,7 +1095,7 @@ class _FarmCardState extends State<_FarmCard> {
                           children: [
                             _buildFeatureChip(
                               context,
-                              '${widget.farm['bedrooms']} beds',
+                              '${(widget.farm['bedrooms'] ?? 0) + (widget.farm['acBedroom'] ?? 0)} beds',
                               Icons.bed,
                             ),
                             const SizedBox(width: 8),

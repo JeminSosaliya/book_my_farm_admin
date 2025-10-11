@@ -135,7 +135,7 @@ class _BookingsScreenState extends State<BookingsScreen>
         case 0: // Upcoming
           return booking.isUpcoming();
         case 1: // Today's
-          return booking.isCheckinToday();
+          return booking.isCheckInToday();
         case 2: // Past
           return booking.isPast();
         case 3: // All
@@ -209,7 +209,7 @@ class _BookingsScreenState extends State<BookingsScreen>
 
             // Date range filter
             if (_startDate != null) {
-              if (booking.checkinDatetime.isBefore(_startDate!)) {
+              if (booking.checkInDatetime.isBefore(_startDate!)) {
                 return false;
               }
             }
@@ -223,7 +223,7 @@ class _BookingsScreenState extends State<BookingsScreen>
                 59,
                 59,
               );
-              if (booking.checkinDatetime.isAfter(endOfDay)) {
+              if (booking.checkInDatetime.isAfter(endOfDay)) {
                 return false;
               }
             }
@@ -829,7 +829,7 @@ class _BookingCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            DateFormat('MMM').format(booking.checkinDatetime).toUpperCase(),
+            DateFormat('MMM').format(booking.checkInDatetime).toUpperCase(),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -837,7 +837,7 @@ class _BookingCard extends StatelessWidget {
             ),
           ),
           Text(
-            DateFormat('dd').format(booking.checkinDatetime),
+            DateFormat('dd').format(booking.checkInDatetime),
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -880,7 +880,7 @@ class _BookingCard extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              'Check-in: ${DateFormat('hh:mm a').format(booking.checkinDatetime)}',
+              'Check-in: ${booking.checkinTime}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurface.withOpacity(0.7),
               ),
@@ -937,7 +937,7 @@ class _BookingCard extends StatelessWidget {
           _buildContactColumn(
             context,
             label: 'Farm',
-            phone: booking.farm.ownerPhone,
+            phone: booking.farmOwner?.phone ?? "",
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../utils/dio_client.dart';
 import '../utils/constants.dart';
@@ -17,7 +18,7 @@ class AnalyticsProvider with ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      final response = await DioClient.instance.get(
+      final Response response = await DioClient.instance.get(
         '${ApiConfig.BASE_URL}/analytics/dashboard',
       );
 

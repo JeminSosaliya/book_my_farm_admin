@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 class Banner {
   final String id;
   final String title;
@@ -12,6 +10,7 @@ class Banner {
   final DateTime updatedAt;
 
   bool get isActive => status.toLowerCase() == 'active';
+
   String get imageUrl => image;
 
   Banner({

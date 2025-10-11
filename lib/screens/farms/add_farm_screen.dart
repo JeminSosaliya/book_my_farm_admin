@@ -1,3 +1,6 @@
+import 'package:book_my_farm_admin/providers/auth_provider.dart';
+import 'package:book_my_farm_admin/providers/farm_provider.dart';
+import 'package:book_my_farm_admin/services/country_state_city_function.dart';
 import 'package:flutter/material.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,9 +11,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../../models/farm.dart';
 import 'package:provider/provider.dart';
-import '../../providers/auth_provider.dart';
 import 'dart:developer';
-import '../../providers/farm_provider.dart';
 
 class AddFarmScreen extends StatefulWidget {
   final Farm? farm;
@@ -56,57 +57,12 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
       TextEditingController();
   final TextEditingController _holidayDiscountController =
       TextEditingController();
-
-  // Country, State, City selection variables
   String? _selectedCountry;
   String? _selectedState;
   String? _selectedCity;
   List<String> _availableStates = [];
   List<String> _availableCities = [];
-
-  bool _validateForm() {
-    final Map<String, String> fields = {
-      'Farm Name': _nameController.text,
-      'Description': _descriptionController.text,
-      'Area (sq ft)': _areaController.text,
-      'Normal Day Price': _normalPriceController.text,
-      'Normal Day Discount': _normalDiscountController.text,
-      'Normal Day Deposit': _normalDepositController.text,
-      'Holiday Price': _holidayPriceController.text,
-      'Holiday Discount': _holidayDiscountController.text,
-      'Holiday Deposit': _holidayDepositController.text,
-      'Gathering Capacity': _gatheringCapacityController.text,
-      'Sleeping Capacity': _sleepingCapacityController.text,
-      'Number of Bedrooms': _bedroomsController.text,
-      'Number of AC Bedrooms': _acBedroomsController.text,
-      'Total Capacity': _capacityController.text,
-      'Owner Name': _ownerNameController.text,
-      'Phone Number': _phoneController.text,
-      'Email': _emailController.text,
-      'Street Address': _streetController.text,
-      'City': _cityController.text,
-      'State': _stateController.text,
-      'Country': _countryController.text,
-      'ZIP Code': "123456",
-      'Location': _locationController.text,
-    };
-    for (MapEntry<String, String> field in fields.entries) {
-      if (field.value.isEmpty) {
-        _showError('Please enter ${field.key}');
-        return false;
-      }
-    }
-    if (_selectedImages.isEmpty) {
-      _showError('Please add at least one image');
-      return false;
-    }
-    if (_selectedLocation == null) {
-      _showError('Please select a location');
-      return false;
-    }
-    return true;
-  }
-
+  final ScrollController _scrollController = ScrollController();
   GoogleMapController? _mapController;
   LatLng? _selectedLocation;
   Set<Marker> _markers = {};
@@ -162,8 +118,51 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
       // Get current location for new farms
       _getCurrentLocationForMap();
       // Load states for India by default
-      _loadStatesForCountry('India');
+      _availableStates = loadStatesForCountry('India');
     }
+  }
+
+  bool _validateForm() {
+    final Map<String, String> fields = {
+      'Farm Name': _nameController.text,
+      'Description': _descriptionController.text,
+      'Area (sq ft)': _areaController.text,
+      'Normal Day Price': _normalPriceController.text,
+      'Normal Day Discount': _normalDiscountController.text,
+      'Normal Day Deposit': _normalDepositController.text,
+      'Holiday Price': _holidayPriceController.text,
+      'Holiday Discount': _holidayDiscountController.text,
+      'Holiday Deposit': _holidayDepositController.text,
+      'Gathering Capacity': _gatheringCapacityController.text,
+      'Sleeping Capacity': _sleepingCapacityController.text,
+      'Number of Bedrooms': _bedroomsController.text,
+      'Number of AC Bedrooms': _acBedroomsController.text,
+      'Total Capacity': _capacityController.text,
+      'Owner Name': _ownerNameController.text,
+      'Phone Number': _phoneController.text,
+      'Email': _emailController.text,
+      'Street Address': _streetController.text,
+      'City': _cityController.text,
+      'State': _stateController.text,
+      'Country': _countryController.text,
+      'ZIP Code': "123456",
+      'Location': _locationController.text,
+    };
+    for (MapEntry<String, String> field in fields.entries) {
+      if (field.value.isEmpty) {
+        _showError('Please enter ${field.key}');
+        return false;
+      }
+    }
+    if (_selectedImages.isEmpty) {
+      _showError('Please add at least one image');
+      return false;
+    }
+    if (_selectedLocation == null) {
+      _showError('Please select a location');
+      return false;
+    }
+    return true;
   }
 
   Future<void> _populateFormWithFarmData() async {
@@ -198,7 +197,6 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
         _selectedAmenities[amenity] = true;
       }
     }
-
     _phoneController.text = farm.contact.phone ?? '';
     _emailController.text = farm.contact.email ?? '';
     _streetController.text = farm.address.street;
@@ -206,21 +204,20 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
     _stateController.text = farm.address.state;
     _countryController.text = farm.address.country;
     _zipCodeController.text = farm.address.zipCode;
-    
     // Set dropdown values
     _selectedCountry = farm.address.country;
     _selectedState = farm.address.state;
     _selectedCity = farm.address.city;
-    
     // Load states and cities for the selected country and state
-    _loadStatesForCountry(farm.address.country);
-    _loadCitiesForState(farm.address.country, farm.address.state);
+    _availableStates = loadStatesForCountry(farm.address.country);
+    _availableCities = loadCitiesForState(
+      farm.address.country,
+      farm.address.state,
+    );
     _selectedLocation = LatLng(farm.location.latitude, farm.location.longitude);
     _updateMarker();
-
     // Reset house rules to default values first
     _houseRules.updateAll((String key, bool value) => false);
-
     // Then set the values from farm
     _houseRules['couples'] = farm.houseRules.couples;
     _houseRules['pets'] = farm.houseRules.pets;
@@ -229,8 +226,6 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
     _houseRules['decoration'] = farm.houseRules.decoration;
     _houseRules['bachelors'] = farm.houseRules.bachelors;
   }
-
-  final ScrollController _scrollController = ScrollController();
 
   @override
   void dispose() {
@@ -532,11 +527,7 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
             ),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  color: Theme.of(context).primaryColor,
-                  size: 20,
-                ),
+                Icon(icon, color: Theme.of(context).primaryColor, size: 20),
                 const SizedBox(width: 12),
                 Text(
                   time.format(context),
@@ -546,11 +537,7 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
                   ),
                 ),
                 const Spacer(),
-                Icon(
-                  Icons.access_time,
-                  color: Colors.grey[600],
-                  size: 20,
-                ),
+                Icon(Icons.access_time, color: Colors.grey[600], size: 20),
               ],
             ),
           ),
@@ -566,7 +553,7 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
         _buildDropdownField(
           label: 'Country',
           value: _selectedCountry,
-          items: _getCountries(),
+          items: getCountries(),
           onChanged: (String? value) {
             setState(() {
               _selectedCountry = value;
@@ -580,47 +567,52 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
               _availableCities.clear();
               // Load states for selected country
               if (value != null) {
-                _loadStatesForCountry(value);
+                _availableStates = loadStatesForCountry(value);
               }
             });
           },
           icon: Icons.public,
         ),
         const SizedBox(height: 16),
-        // State Dropdown
         _buildDropdownField(
           label: 'State',
           value: _selectedState,
           items: _availableStates,
-          onChanged: _selectedCountry == null ? null : (String? value) {
-            setState(() {
-              _selectedState = value;
-              _stateController.text = value ?? '';
-              // Reset city when state changes
-              _selectedCity = null;
-              _cityController.text = '';
-              _availableCities.clear();
-              // Load cities for selected state
-              if (value != null && _selectedCountry != null) {
-                _loadCitiesForState(_selectedCountry!, value);
-              }
-            });
-          },
+          onChanged:
+              _selectedCountry == null
+                  ? null
+                  : (String? value) {
+                    setState(() {
+                      _selectedState = value;
+                      _stateController.text = value ?? '';
+                      _selectedCity = null;
+                      _cityController.text = '';
+                      _availableCities.clear();
+                      if (value != null && _selectedCountry != null) {
+                        _availableCities = loadCitiesForState(
+                          _selectedCountry!,
+                          value,
+                        );
+                      }
+                    });
+                  },
           icon: Icons.location_city,
           enabled: _selectedCountry != null,
         ),
         const SizedBox(height: 16),
-        // City Dropdown
         _buildDropdownField(
           label: 'City',
           value: _selectedCity,
           items: _availableCities,
-          onChanged: _selectedState == null ? null : (String? value) {
-            setState(() {
-              _selectedCity = value;
-              _cityController.text = value ?? '';
-            });
-          },
+          onChanged:
+              _selectedState == null
+                  ? null
+                  : (String? value) {
+                    setState(() {
+                      _selectedCity = value;
+                      _cityController.text = value ?? '';
+                    });
+                  },
           icon: Icons.location_on,
           enabled: _selectedState != null,
         ),
@@ -658,7 +650,10 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
                 children: [
                   Icon(
                     icon,
-                    color: enabled ? Theme.of(context).primaryColor : Colors.grey[400],
+                    color:
+                        enabled
+                            ? Theme.of(context).primaryColor
+                            : Colors.grey[400],
                     size: 20,
                   ),
                   const SizedBox(width: 12),
@@ -671,19 +666,23 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
                   ),
                 ],
               ),
-              items: items.map((String item) {
-                return DropdownMenuItem<String>(
-                  value: item,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Text(
-                      item,
-                      style: const TextStyle(fontSize: 16),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                );
-              }).toList(),
+              items:
+                  items.map((String item) {
+                    return DropdownMenuItem<String>(
+                      value: item,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          item,
+                          style: const TextStyle(fontSize: 16),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    );
+                  }).toList(),
               onChanged: enabled ? onChanged : null,
               buttonStyleData: ButtonStyleData(
                 height: 56,
@@ -724,316 +723,6 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
         ),
       ],
     );
-  }
-
-  List<String> _getCountries() {
-    return ['India'];
-  }
-
-  void _loadStatesForCountry(String country) {
-    if (country == 'India') {
-      _availableStates = [
-        // States
-        'Andhra Pradesh',
-        'Arunachal Pradesh',
-        'Assam',
-        'Bihar',
-        'Chhattisgarh',
-        'Goa',
-        'Gujarat',
-        'Haryana',
-        'Himachal Pradesh',
-        'Jharkhand',
-        'Karnataka',
-        'Kerala',
-        'Madhya Pradesh',
-        'Maharashtra',
-        'Manipur',
-        'Meghalaya',
-        'Mizoram',
-        'Nagaland',
-        'Odisha',
-        'Punjab',
-        'Rajasthan',
-        'Sikkim',
-        'Tamil Nadu',
-        'Telangana',
-        'Tripura',
-        'Uttar Pradesh',
-        'Uttarakhand',
-        'West Bengal',
-        // Union Territories
-        'Andaman and Nicobar Islands',
-        'Chandigarh',
-        'Dadra and Nagar Haveli and Daman and Diu',
-        'Delhi',
-        'Jammu and Kashmir',
-        'Ladakh',
-        'Lakshadweep',
-        'Puducherry',
-      ];
-    } else {
-      _availableStates = [];
-    }
-  }
-
-  void _loadCitiesForState(String country, String state) {
-    if (country == 'India') {
-      switch (state) {
-        case 'Andhra Pradesh':
-          _availableCities = [
-            'Visakhapatnam', 'Vijayawada', 'Guntur', 'Nellore', 'Kurnool',
-            'Rajahmundry', 'Tirupati', 'Kadapa', 'Anantapur', 'Chittoor',
-            'Eluru', 'Ongole', 'Nandyal', 'Machilipatnam', 'Adoni',
-            'Tenali', 'Chilakaluripet', 'Proddatur', 'Hindupur', 'Madanapalle'
-          ];
-          break;
-        case 'Arunachal Pradesh':
-          _availableCities = [
-            'Itanagar', 'Naharlagun', 'Pasighat', 'Tezpur', 'Dibrugarh',
-            'Tinsukia', 'Jorhat', 'Bongaigaon', 'Dhubri', 'Diphu',
-            'North Lakhimpur', 'Tezpur', 'Nagaon', 'Barpeta', 'Guwahati'
-          ];
-          break;
-        case 'Assam':
-          _availableCities = [
-            'Guwahati', 'Silchar', 'Dibrugarh', 'Jorhat', 'Nagaon',
-            'Tinsukia', 'Tezpur', 'Bongaigaon', 'Dhubri', 'Diphu',
-            'North Lakhimpur', 'Barpeta', 'Goalpara', 'Sivasagar', 'Karimganj'
-          ];
-          break;
-        case 'Bihar':
-          _availableCities = [
-            'Patna', 'Gaya', 'Bhagalpur', 'Muzaffarpur', 'Darbhanga',
-            'Purnia', 'Arrah', 'Begusarai', 'Katihar', 'Munger',
-            'Chhapra', 'Bettiah', 'Saharsa', 'Sasaram', 'Hajipur'
-          ];
-          break;
-        case 'Chhattisgarh':
-          _availableCities = [
-            'Raipur', 'Bhilai', 'Bilaspur', 'Korba', 'Rajnandgaon',
-            'Durg', 'Raigarh', 'Jagdalpur', 'Ambikapur', 'Chirmiri',
-            'Dhamtari', 'Mahasamund', 'Kawardha', 'Janjgir', 'Kanker'
-          ];
-          break;
-        case 'Goa':
-          _availableCities = [
-            'Panaji', 'Margao', 'Vasco da Gama', 'Mapusa', 'Ponda',
-            'Bicholim', 'Curchorem', 'Sanquelim', 'Quepem', 'Canacona'
-          ];
-          break;
-        case 'Gujarat':
-          _availableCities = [
-            'Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar',
-            'Jamnagar', 'Junagadh', 'Gandhinagar', 'Nadiad', 'Morbi',
-            'Surendranagar', 'Bharuch', 'Anand', 'Navsari', 'Valsad',
-            'Palanpur', 'Veraval', 'Porbandar', 'Godhra', 'Himmatnagar'
-          ];
-          break;
-        case 'Haryana':
-          _availableCities = [
-            'Gurgaon', 'Faridabad', 'Panipat', 'Ambala', 'Yamunanagar',
-            'Rohtak', 'Hisar', 'Karnal', 'Sonipat', 'Panchkula',
-            'Sirsa', 'Bhiwani', 'Kaithal', 'Rewari', 'Jind'
-          ];
-          break;
-        case 'Himachal Pradesh':
-          _availableCities = [
-            'Shimla', 'Dharamshala', 'Solan', 'Mandi', 'Palampur',
-            'Una', 'Chamba', 'Nahan', 'Baddi', 'Parwanoo',
-            'Kullu', 'Manali', 'Kangra', 'Hamirpur', 'Bilaspur'
-          ];
-          break;
-        case 'Jharkhand':
-          _availableCities = [
-            'Ranchi', 'Jamshedpur', 'Dhanbad', 'Bokaro', 'Deoghar',
-            'Phusro', 'Hazaribagh', 'Giridih', 'Ramgarh', 'Medininagar',
-            'Chirkunda', 'Gumia', 'Mango', 'Adityapur', 'Sahibganj'
-          ];
-          break;
-        case 'Karnataka':
-          _availableCities = [
-            'Bangalore', 'Mysore', 'Hubli', 'Mangalore', 'Belgaum',
-            'Gulbarga', 'Davanagere', 'Bellary', 'Bijapur', 'Shimoga',
-            'Tumkur', 'Raichur', 'Bidar', 'Hospet', 'Hassan',
-            'Gadag', 'Udupi', 'Chitradurga', 'Kolar', 'Mandya'
-          ];
-          break;
-        case 'Kerala':
-          _availableCities = [
-            'Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur', 'Kollam',
-            'Palakkad', 'Malappuram', 'Kannur', 'Kasaragod', 'Alappuzha',
-            'Pathanamthitta', 'Kottayam', 'Idukki', 'Wayanad', 'Ernakulam'
-          ];
-          break;
-        case 'Madhya Pradesh':
-          _availableCities = [
-            'Bhopal', 'Indore', 'Gwalior', 'Jabalpur', 'Ujjain',
-            'Sagar', 'Dewas', 'Satna', 'Ratlam', 'Rewa',
-            'Murwara', 'Singrauli', 'Burhanpur', 'Khandwa', 'Chhindwara',
-            'Morena', 'Bhind', 'Guna', 'Shivpuri', 'Vidisha'
-          ];
-          break;
-        case 'Maharashtra':
-          _availableCities = [
-            'Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Aurangabad',
-            'Solapur', 'Amravati', 'Kolhapur', 'Sangli', 'Malegaon',
-            'Latur', 'Dhule', 'Ahmednagar', 'Chandrapur', 'Parbhani',
-            'Ichalkaranji', 'Jalgaon', 'Bhusawal', 'Panvel', 'Ulhasnagar',
-            'Lonavla', 'Satara', 'Beed', 'Yavatmal', 'Kamptee'
-          ];
-          break;
-        case 'Manipur':
-          _availableCities = [
-            'Imphal', 'Thoubal', 'Bishnupur', 'Churachandpur', 'Ukhrul',
-            'Senapati', 'Tamenglong', 'Chandel', 'Jiribam', 'Kakching'
-          ];
-          break;
-        case 'Meghalaya':
-          _availableCities = [
-            'Shillong', 'Tura', 'Jowai', 'Nongstoin', 'Baghmara',
-            'Williamnagar', 'Nongpoh', 'Mairang', 'Mawkyrwat', 'Resubelpara'
-          ];
-          break;
-        case 'Mizoram':
-          _availableCities = [
-            'Aizawl', 'Lunglei', 'Saiha', 'Champhai', 'Kolasib',
-            'Serchhip', 'Mamit', 'Lawngtlai', 'Saitual', 'Hnahthial'
-          ];
-          break;
-        case 'Nagaland':
-          _availableCities = [
-            'Kohima', 'Dimapur', 'Mokokchung', 'Tuensang', 'Wokha',
-            'Mon', 'Phek', 'Zunheboto', 'Kiphire', 'Longleng',
-            'Peren', 'Noklak'
-          ];
-          break;
-        case 'Odisha':
-          _availableCities = [
-            'Bhubaneswar', 'Cuttack', 'Rourkela', 'Berhampur', 'Sambalpur',
-            'Puri', 'Balasore', 'Bhadrak', 'Baripada', 'Jharsuguda',
-            'Bargarh', 'Kendujhar', 'Baleshwar', 'Dhenkanal', 'Angul'
-          ];
-          break;
-        case 'Punjab':
-          _availableCities = [
-            'Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Bathinda',
-            'Mohali', 'Batala', 'Pathankot', 'Moga', 'Abohar',
-            'Malerkotla', 'Khanna', 'Phagwara', 'Muktsar', 'Barnala'
-          ];
-          break;
-        case 'Rajasthan':
-          _availableCities = [
-            'Jaipur', 'Jodhpur', 'Udaipur', 'Kota', 'Bikaner',
-            'Ajmer', 'Bharatpur', 'Alwar', 'Bhilwara', 'Ganganagar',
-            'Kishangarh', 'Beawar', 'Sikar', 'Pali', 'Hanumangarh',
-            'Chittorgarh', 'Tonk', 'Jhunjhunu', 'Baran', 'Dholpur'
-          ];
-          break;
-        case 'Sikkim':
-          _availableCities = [
-            'Gangtok', 'Namchi', 'Mangan', 'Gyalshing', 'Ravangla',
-            'Singtam', 'Rangpo', 'Jorethang', 'Pelling', 'Lachen'
-          ];
-          break;
-        case 'Tamil Nadu':
-          _availableCities = [
-            'Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem',
-            'Tirunelveli', 'Tiruppur', 'Erode', 'Vellore', 'Thoothukkudi',
-            'Dindigul', 'Thanjavur', 'Ranipet', 'Sivakasi', 'Karur',
-            'Udhagamandalam', 'Hosur', 'Nagercoil', 'Kanchipuram', 'Cuddalore'
-          ];
-          break;
-        case 'Telangana':
-          _availableCities = [
-            'Hyderabad', 'Warangal', 'Nizamabad', 'Khammam', 'Karimnagar',
-            'Ramagundam', 'Mahbubnagar', 'Nalgonda', 'Adilabad', 'Suryapet',
-            'Miryalaguda', 'Tadepalligudem', 'Kadapa', 'Sangareddy', 'Nirmal'
-          ];
-          break;
-        case 'Tripura':
-          _availableCities = [
-            'Agartala', 'Dharmanagar', 'Udaipur', 'Ambassa', 'Kailashahar',
-            'Belonia', 'Khowai', 'Teliamura', 'Sabroom', 'Amarpur'
-          ];
-          break;
-        case 'Uttar Pradesh':
-          _availableCities = [
-            'Lucknow', 'Kanpur', 'Ghaziabad', 'Agra', 'Meerut',
-            'Varanasi', 'Allahabad', 'Bareilly', 'Aligarh', 'Moradabad',
-            'Saharanpur', 'Gorakhpur', 'Firozabad', 'Jhansi', 'Muzaffarnagar',
-            'Mathura', 'Shahjahanpur', 'Rampur', 'Modinagar', 'Hapur'
-          ];
-          break;
-        case 'Uttarakhand':
-          _availableCities = [
-            'Dehradun', 'Haridwar', 'Roorkee', 'Kashipur', 'Rudrapur',
-            'Haldwani', 'Rishikesh', 'Ramnagar', 'Pithoragarh', 'Manglaur',
-            'Nainital', 'Mussoorie', 'Almora', 'Bageshwar', 'Champawat'
-          ];
-          break;
-        case 'West Bengal':
-          _availableCities = [
-            'Kolkata', 'Asansol', 'Siliguri', 'Durgapur', 'Bardhaman',
-            'Malda', 'Bahraich', 'Habra', 'Kharagpur', 'Shantipur',
-            'Dankuni', 'Dhulian', 'Ranaghat', 'Haldia', 'Raiganj',
-            'Krishnanagar', 'Nabadwip', 'Medinipur', 'Jalpaiguri', 'Balurghat'
-          ];
-          break;
-        // Union Territories
-        case 'Andaman and Nicobar Islands':
-          _availableCities = [
-            'Port Blair', 'Diglipur', 'Mayabunder', 'Rangat', 'Car Nicobar',
-            'Nancowry', 'Katchal', 'Campbell Bay', 'Hut Bay', 'Long Island'
-          ];
-          break;
-        case 'Chandigarh':
-          _availableCities = ['Chandigarh', 'Manimajra', 'Daria', 'Kaimbwala', 'Kharar'];
-          break;
-        case 'Dadra and Nagar Haveli and Daman and Diu':
-          _availableCities = [
-            'Silvassa', 'Daman', 'Diu', 'Naroli', 'Masat',
-            'Amli', 'Khanvel', 'Dadra', 'Kachigam', 'Rakholi'
-          ];
-          break;
-        case 'Delhi':
-          _availableCities = [
-            'New Delhi', 'Central Delhi', 'North Delhi', 'South Delhi', 'East Delhi',
-            'West Delhi', 'North East Delhi', 'North West Delhi', 'South East Delhi', 'South West Delhi',
-            'Shahdara', 'Karol Bagh', 'Paharganj', 'Connaught Place', 'Lajpat Nagar'
-          ];
-          break;
-        case 'Jammu and Kashmir':
-          _availableCities = [
-            'Srinagar', 'Jammu', 'Anantnag', 'Baramulla', 'Sopore',
-            'Kathua', 'Udhampur', 'Punch', 'Rajauri', 'Kishtwar',
-            'Doda', 'Ramban', 'Reasi', 'Samba', 'Ganderbal'
-          ];
-          break;
-        case 'Ladakh':
-          _availableCities = [
-            'Leh', 'Kargil', 'Drass', 'Nubra', 'Zanskar',
-            'Changthang', 'Suru Valley', 'Aryan Valley', 'Dah Hanu', 'Turtuk'
-          ];
-          break;
-        case 'Lakshadweep':
-          _availableCities = [
-            'Kavaratti', 'Agatti', 'Amini', 'Andrott', 'Bitra',
-            'Chetlat', 'Kadmat', 'Kalpeni', 'Kiltan', 'Minicoy'
-          ];
-          break;
-        case 'Puducherry':
-          _availableCities = [
-            'Puducherry', 'Karaikal', 'Mahe', 'Yanam', 'Ozhukarai',
-            'Villianur', 'Bahour', 'Nettapakkam', 'Ariyankuppam', 'Mannadipet'
-          ];
-          break;
-        default:
-          _availableCities = [];
-      }
-    } else {
-      _availableCities = [];
-    }
   }
 
   Widget _buildBasicInfoStep() {
@@ -1739,7 +1428,6 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
             child: Container(
               height: 200,
               margin: const EdgeInsets.symmetric(horizontal: 8.0),
-              // Adding margin for spacing
               decoration: BoxDecoration(
                 color: Colors.blueGrey[50],
                 borderRadius: BorderRadius.circular(16),
@@ -1789,7 +1477,6 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
               Container(
                 height: 120,
                 margin: const EdgeInsets.symmetric(horizontal: 16.0),
-                // Adding margin for spacing
                 decoration: BoxDecoration(
                   color: Colors.blueGrey[50],
                   borderRadius: BorderRadius.circular(16),
@@ -1938,7 +1625,6 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
             child: Container(
               height: 160,
               margin: const EdgeInsets.symmetric(horizontal: 8.0),
-              // Adding margin for spacing
               decoration: BoxDecoration(
                 color: Colors.blueGrey[50],
                 borderRadius: BorderRadius.circular(16),
@@ -2227,10 +1913,10 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
       final double holidayOriginalPrice = double.parse(
         _holidayPriceController.text,
       );
-      final double normalDiscountedPrice =
-          normalOriginalPrice * (1 - normalDiscountPercent / 100);
-      final holidayDiscountedPrice =
-          holidayOriginalPrice * (1 - holidayDiscountPercent / 100);
+      // final double normalDiscountedPrice =
+      //     normalOriginalPrice * (1 - normalDiscountPercent / 100);
+      // final holidayDiscountedPrice =
+      //     holidayOriginalPrice * (1 - holidayDiscountPercent / 100);
 
       await farmProvider.addFarm(
         name: _nameController.text,
@@ -2240,12 +1926,15 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
         capacity: _capacityController.text,
         bedrooms: _bedroomsController.text,
         acBedrooms: _acBedroomsController.text,
-        normalPrice: normalOriginalPrice.toString(),
-        holidayPrice: holidayOriginalPrice.toString(),
+        normalPrice:
+            (normalOriginalPrice +
+                    (normalOriginalPrice * (normalDiscountPercent / 100)))
+                .toString(),
+        holidayPrice: (holidayOriginalPrice + (holidayOriginalPrice * (holidayDiscountPercent / 100))).toString(),
         normalDiscountPercent: normalDiscountPercent.toString(),
         holidayDiscountPercent: holidayDiscountPercent.toString(),
-        normalDiscountedPrice: normalDiscountedPrice.toString(),
-        holidayDiscountedPrice: holidayDiscountedPrice.toString(),
+        normalDiscountedPrice: normalOriginalPrice.toString(),
+        holidayDiscountedPrice: holidayOriginalPrice.toString(),
         normalDeposit: _normalDepositController.text,
         holidayDeposit: _holidayDepositController.text,
         checkInTime: _checkInTime,

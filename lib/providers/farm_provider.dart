@@ -1,20 +1,15 @@
 import 'dart:developer';
+import 'package:book_my_farm_admin/models/booking.dart';
+import 'package:book_my_farm_admin/utils/constants.dart';
+import 'package:book_my_farm_admin/utils/dio_client.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:http_parser/http_parser.dart';
 import 'dart:convert';
-import '../models/farm.dart';
-import '../utils/constants.dart';
-import '../utils/dio_client.dart';
 
 class FarmProvider with ChangeNotifier {
-  bool _isLoading = false;
   List<Farm> _farms = [];
-
-  bool get isLoading => _isLoading;
-
-  List<Farm> get farms => _farms;
 
   Future<void> addFarm({
     required String name,
@@ -53,7 +48,6 @@ class FarmProvider with ChangeNotifier {
   }) async {
     try {
       log('Starting addFarm function...');
-      _isLoading = true;
       notifyListeners();
 
       // Prepare form data
@@ -77,8 +71,8 @@ class FarmProvider with ChangeNotifier {
         'checkOutTime': checkOutTime.format(context),
         'status': 'active',
         'amenities': selectedAmenities.entries
-            .where((entry) => entry.value)
-            .map((entry) => entry.key)
+            .where((MapEntry<String, bool> entry) => entry.value)
+            .map((MapEntry<String, bool> entry) => entry.key)
             .join(','),
         'houseRules[couples]': houseRules['couples'],
         'houseRules[pets]': houseRules['pets'],
@@ -100,14 +94,11 @@ class FarmProvider with ChangeNotifier {
       if (ownerName != null && ownerName.isNotEmpty) {
         farmData['ownerName'] = ownerName;
       }
-
       log('Farm Data being sent: ${json.encode(farmData)}');
-
-      final formData = FormData.fromMap(farmData);
-
+      final FormData formData = FormData.fromMap(farmData);
       // Add images
-      for (var i = 0; i < images.length; i++) {
-        final file = await MultipartFile.fromFile(
+      for (int i = 0; i < images.length; i++) {
+        final MultipartFile file = await MultipartFile.fromFile(
           images[i].path,
           filename: images[i].path.split('/').last,
           contentType: MediaType('image', 'jpeg'),
@@ -115,10 +106,9 @@ class FarmProvider with ChangeNotifier {
         formData.files.addAll([MapEntry('images', file)]);
         log('Adding image ${i + 1}: ${images[i].path}');
       }
-
       // Add video if provided
       if (video != null) {
-        final videoFile = await MultipartFile.fromFile(
+        final MultipartFile videoFile = await MultipartFile.fromFile(
           video.path,
           filename: video.path.split('/').last,
           contentType: MediaType('video', 'mp4'),
@@ -126,38 +116,31 @@ class FarmProvider with ChangeNotifier {
         formData.files.add(MapEntry('video', videoFile));
         log('Adding video: ${video.path}');
       }
-
       log('Total files being sent: ${formData.files.length}');
-
       DioClient.setAuthToken(token);
-      final response = await DioClient.instance.post(
+      final Response response = await DioClient.instance.post(
         ApiConfig.FARMS_ENDPOINT,
         data: formData,
       );
-      log("add farm statucode: ${response.statusCode}");
+      log("add farm status code: ${response.statusCode}");
       log("add farm response: ${response.data}");
-
       if (response.statusCode != 201 && response.statusCode != 200) {
         final message = response.data?['message'] ?? 'Failed to add farm';
         throw Exception(message);
       }
-
       await fetchFarms();
     } catch (e) {
       log('Error in addFarm function: $e');
       rethrow;
     } finally {
-      _isLoading = false;
       notifyListeners();
     }
   }
 
   Future<void> fetchFarms() async {
     try {
-      _isLoading = true;
       notifyListeners();
-
-      final response = await DioClient.instance.get(
+      final Response response = await DioClient.instance.get(
         ApiConfig.FARMS_ENDPOINT,
         options: Options(
           headers: {
@@ -166,25 +149,20 @@ class FarmProvider with ChangeNotifier {
           },
         ),
       );
-
       log('Farms API Response: ${response.data}');
-
       if (response.data == null || response.data is! Map<String, dynamic>) {
         _farms = [];
         return;
       }
-
       final Map<String, dynamic> responseData = response.data;
-      final farmsData = responseData['data'];
-
+      final dynamic farmsData = responseData['data'];
       if (farmsData == null || farmsData is! List) {
         _farms = [];
         return;
       }
-
       _farms =
           farmsData
-              .map((farm) {
+              .map((dynamic farm) {
                 try {
                   return Farm.fromJson(farm as Map<String, dynamic>);
                 } catch (e) {
@@ -194,29 +172,24 @@ class FarmProvider with ChangeNotifier {
               })
               .whereType<Farm>()
               .toList();
-
       log('Fetched ${_farms.length} farms');
     } catch (e) {
       log('Error fetching farms: $e');
       _farms = [];
       rethrow;
     } finally {
-      _isLoading = false;
       notifyListeners();
     }
   }
 
   Future<void> deactivateFarm(String farmId) async {
     try {
-      final response = await DioClient.instance.patch(
+      final Response response = await DioClient.instance.patch(
         '${ApiConfig.FARMS_ENDPOINT}/$farmId/deactivate',
       );
-
       if (response.statusCode != 200) {
         throw Exception('Failed to deactivate farm');
       }
-
-      // Refresh farms list after deactivation
       await fetchFarms();
     } catch (e) {
       log('Error deactivating farm: $e');
@@ -226,15 +199,12 @@ class FarmProvider with ChangeNotifier {
 
   Future<void> activateFarm(String farmId) async {
     try {
-      final response = await DioClient.instance.patch(
+      final Response response = await DioClient.instance.patch(
         '${ApiConfig.FARMS_ENDPOINT}/$farmId/activate',
       );
-
       if (response.statusCode != 200) {
         throw Exception('Failed to activate farm');
       }
-
-      // Refresh farms list after activation
       await fetchFarms();
     } catch (e) {
       log('Error activating farm: $e');

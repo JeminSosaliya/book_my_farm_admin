@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -12,6 +11,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import '../../utils/image_utils.dart';
 import '../../models/booking.dart';
 import 'package:http/http.dart' as http;
@@ -108,15 +109,222 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   Future<void> _downloadPdf() async {
-    final pdf = await _generatePdf();
-    final output = await getTemporaryDirectory();
-    final file = File('${output.path}/booking_details.pdf');
-    await file.writeAsBytes(pdf);
+    try {
+      // Check and request storage permission for Android
+      if (Platform.isAndroid) {
+        // Get Android version
+        final deviceInfo = DeviceInfoPlugin();
+        final androidInfo = await deviceInfo.androidInfo;
+        final androidVersion = androidInfo.version.sdkInt;
+        
+        PermissionStatus status;
+        
+        // Android 13+ (API 33+) doesn't need storage permission for app-specific storage
+        // But for Downloads folder, we need to check differently
+        if (androidVersion >= 33) {
+          // Android 13+: Storage permission is not applicable
+          // We'll save to app-specific external storage which doesn't need permission
+          // and then offer to share
+          final shouldContinue = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Download PDF'),
+              content: const Text(
+                'On Android 13+, the PDF will be saved to app storage. '
+                'You can then open or share it to save elsewhere.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Continue'),
+                ),
+              ],
+            ),
+          );
+          
+          if (shouldContinue != true) {
+            return;
+          }
+          status = PermissionStatus.granted; // Proceed without permission check
+        } else {
+          // Android 12 and below: Request storage permission
+          status = await Permission.storage.status;
+          
+          if (!status.isGranted) {
+            // Request permission - this will show the system dialog
+            status = await Permission.storage.request();
+          }
+          
+          // Check if permission was denied
+          if (status.isDenied || status.isPermanentlyDenied) {
+            // Show dialog offering to share instead
+            if (mounted) {
+              final shouldShare = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Storage Permission Denied'),
+                  content: const Text(
+                    'Without storage permission, the PDF cannot be saved to Downloads folder. '
+                    'Would you like to share the PDF instead?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Cancel'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.pop(context, true),
+                      icon: const Icon(Icons.share),
+                      label: const Text('Share PDF'),
+                    ),
+                  ],
+                ),
+              );
+              
+              if (shouldShare == true) {
+                // Generate and share the PDF
+                await _shareBookingDetails();
+              }
+            }
+            return;
+          }
+        }
+      }
+      
+      // Permission granted or iOS - proceed with download
+      final pdf = await _generatePdf();
+      
+      // Get the appropriate directory
+      Directory? directory;
+      String locationMessage = '';
+      
+      if (Platform.isAndroid) {
+        // Get Android version to determine storage approach
+        final deviceInfo = DeviceInfoPlugin();
+        final androidInfo = await deviceInfo.androidInfo;
+        final androidVersion = androidInfo.version.sdkInt;
+        
+        if (androidVersion >= 33) {
+          // Android 13+: Use app-specific external storage
+          directory = await getExternalStorageDirectory();
+          locationMessage = 'app storage (tap Open to save elsewhere)';
+        } else {
+          // Android 12 and below: Try to use Downloads folder
+          final downloadsDir = Directory('/storage/emulated/0/Download');
+          if (await downloadsDir.exists()) {
+            directory = downloadsDir;
+            locationMessage = 'Downloads folder';
+          } else {
+            directory = await getExternalStorageDirectory();
+            locationMessage = 'device storage';
+          }
+        }
+      } else if (Platform.isIOS) {
+        // For iOS, use documents directory
+        directory = await getApplicationDocumentsDirectory();
+        locationMessage = 'Documents folder';
+      } else {
+        // For other platforms
+        directory = await getDownloadsDirectory() ?? 
+                   await getApplicationDocumentsDirectory();
+        locationMessage = 'Downloads folder';
+      }
+      
+      // Create a unique filename with timestamp
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = 'booking_${widget.booking.id}_$timestamp.pdf';
+      final file = File('${directory!.path}/$fileName');
+      await file.writeAsBytes(pdf);
 
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('PDF saved to ${file.path}')));
+      if (mounted) {
+        // Show success dialog
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.green[600], size: 28),
+                const SizedBox(width: 8),
+                const Text('Download Successful'),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('PDF saved to $locationMessage'),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[200],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.folder, size: 16, color: Colors.grey[700]),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'File Location:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        file.path,
+                        style: TextStyle(fontSize: 11, color: Colors.grey[800]),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  Navigator.pop(context);
+                  // Share the PDF to allow opening in PDF reader or saving to Downloads
+                  await Share.shareXFiles(
+                    [XFile(file.path)],
+                    subject: 'Booking Details - ${widget.booking.farm.name}',
+                  );
+                },
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Open PDF'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Colors.red,
+            action: SnackBarAction(
+              label: 'Retry',
+              textColor: Colors.white,
+              onPressed: _downloadPdf,
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -126,9 +334,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       await rootBundle.load('assets/fonts/NotoSans-Regular.ttf'),
     );
 
-
     final dateFormat = DateFormat('MMM dd, yyyy');
-    final timeFormat = DateFormat('hh:mm a');
 
     // Try to download and cache the first image
     String getDirectGoogleDriveImageUrl(String fileId) {
@@ -383,8 +589,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                     child: _buildCard(
                       title: 'Owner Info',
                       rows: [
-                        {'Phone': widget.booking.farm.ownerPhone},
-                        {'Email': widget.booking.farm.ownerEmail},
+                        {'Phone': widget.booking.farmOwner?.phone ?? "-"},
+                        {'Email': widget.booking.farmOwner?.email ?? "-"},
                       ],
                     ),
                   ),
@@ -404,11 +610,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   },
                   {
                     'Check-in':
-                        '${dateFormat.format(widget.booking.checkinDatetime)} – ${timeFormat.format(widget.booking.checkinDatetime)}',
+                        '${dateFormat.format(widget.booking.checkInDatetime)} – ${widget.booking.checkinTime}',
                   },
                   {
                     'Check-out':
-                        '${dateFormat.format(widget.booking.checkoutDatetime)} – ${timeFormat.format(widget.booking.checkoutDatetime)}',
+                        '${dateFormat.format(widget.booking.checkoutDatetime)} – ${widget.booking.checkoutTime}',
                   },
                 ],
               ),
@@ -435,16 +641,17 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
               // NOTES
               if (widget.booking.notes != null &&
-                  widget.booking.notes!.isNotEmpty)
+                  widget.booking.notes!.isNotEmpty) ...[
                 pw.Container(
+                  width: double.infinity,
                   padding: const pw.EdgeInsets.all(15),
                   decoration: pw.BoxDecoration(
-                    color: PdfColors.grey100,
+                    color: PdfColors.grey200,
                     borderRadius: pw.BorderRadius.circular(12),
                     boxShadow: [
                       pw.BoxShadow(
                         color: PdfColor.fromInt(0x1A000000),
-                        blurRadius: 8,
+                        blurRadius: 10,
                         spreadRadius: 1,
                       ),
                     ],
@@ -455,37 +662,32 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                       pw.Text(
                         'Additional Notes',
                         style: pw.TextStyle(
-                          fontSize: 14,
+                          fontSize: 16,
                           fontWeight: pw.FontWeight.bold,
                           font: customFont,
+                          color: PdfColors.green,
                         ),
                       ),
-                      pw.SizedBox(height: 8),
+                      pw.SizedBox(height: 10),
                       pw.Text(
                         widget.booking.notes!,
-                        style: pw.TextStyle(fontSize: 12, font: customFont),
+                        style: pw.TextStyle(
+                          fontSize: 12,
+                          font: customFont,
+                          color: PdfColors.black,
+                        ),
+                        softWrap: true,
+                        maxLines: null,
                       ),
                     ],
                   ),
                 ),
+              ],
             ],
       ),
     );
 
     return pdf.save();
-  }
-
-  Future<Uint8List> _getMapImage() async {
-    try {
-      // Try to load the placeholder image
-      final ByteData data = await rootBundle.load(
-        'assets/images/map_placeholder.png',
-      );
-      return data.buffer.asUint8List();
-    } catch (e) {
-      // If the image doesn't exist, throw an exception to be caught by the caller
-      throw Exception('Map image not available');
-    }
   }
 
   @override
@@ -733,9 +935,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             const SizedBox(height: 24),
             _buildSectionTitle('Owner Information', icon: Icons.person),
             const SizedBox(height: 16),
-
-            _buildInfoRow('Phone', widget.booking.farm.ownerPhone),
-            _buildInfoRow('Email', widget.booking.farm.ownerEmail),
+            _buildInfoRow('Phone', widget.booking.farmOwner?.phone ?? "-"),
+            _buildInfoRow('Email', widget.booking.farmOwner?.email ?? "-"),
           ],
         ),
       ),
@@ -770,7 +971,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ),
             const SizedBox(height: 16),
             _buildInfoRow('Phone', widget.booking.client.phone),
-            _buildInfoRow('Address', widget.booking.client.address),
+            // _buildInfoRow('Address', widget.booking.client.address),
             _buildInfoRow('Number of Guests', widget.booking.guests.toString()),
           ],
         ),
@@ -801,15 +1002,15 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ),
             _buildInfoRow(
               'Booking Time',
-              timeFormat.format(widget.booking.bookingDatetime),
+              timeFormat.format(widget.booking.bookingDatetime.toLocal()),
             ),
             _buildInfoRow(
               'Check-in Date',
-              dateFormat.format(widget.booking.checkinDatetime),
+              dateFormat.format(widget.booking.checkInDatetime),
             ),
             _buildInfoRow(
               'Check-in Time',
-              timeFormat.format(widget.booking.checkinDatetime),
+              widget.booking.checkinTime,
             ),
             _buildInfoRow(
               'Check-out Date',
@@ -817,7 +1018,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ),
             _buildInfoRow(
               'Check-out Time',
-              timeFormat.format(widget.booking.checkoutDatetime),
+              widget.booking.checkoutTime,
             ),
           ],
         ),
@@ -942,21 +1143,24 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       margin: const EdgeInsets.symmetric(vertical: 8.0),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '📝 Additional Notes',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              notes != null && notes.isNotEmpty
-                  ? notes
-                  : 'No additional notes provided.',
-              style: const TextStyle(fontSize: 16, color: Colors.black87),
-            ),
-          ],
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '📝 Additional Notes',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                notes != null && notes.isNotEmpty
+                    ? notes
+                    : 'No additional notes provided.',
+                style: const TextStyle(fontSize: 16, color: Colors.black87),
+              ),
+            ],
+          ),
         ),
       ),
     );

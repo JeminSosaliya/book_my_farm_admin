@@ -1,31 +1,24 @@
 import 'dart:developer';
 
+import 'package:book_my_farm_admin/models/booking.dart';
+import 'package:book_my_farm_admin/providers/analytics_provider.dart';
+import 'package:book_my_farm_admin/providers/auth_provider.dart';
+import 'package:book_my_farm_admin/providers/banner_provider.dart';
+import 'package:book_my_farm_admin/providers/booking_status_provider.dart';
+import 'package:book_my_farm_admin/providers/farm_provider.dart';
+import 'package:book_my_farm_admin/providers/notification_provider.dart';
+import 'package:book_my_farm_admin/screens/banner/banner_management_screen.dart';
+import 'package:book_my_farm_admin/screens/bookings/booking_details_screen.dart';
+import 'package:book_my_farm_admin/screens/bookings/bookings_screen.dart';
+import 'package:book_my_farm_admin/screens/bookings/today_bookings_screen.dart';
+import 'package:book_my_farm_admin/screens/farms/farms_screen.dart';
+import 'package:book_my_farm_admin/screens/notifications/notification_screen.dart';
+import 'package:book_my_farm_admin/utils/image_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/booking_provider.dart';
-import '../../providers/farm_provider.dart';
-import '../../providers/banner_provider.dart';
-import '../../providers/booking_status_provider.dart';
-import '../../providers/auth_provider.dart';
-import 'package:book_my_farm_admin/models/banner.dart' as models;
 import 'package:intl/intl.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_carousel_widget/flutter_carousel_widget.dart';
-import '../../utils/image_utils.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:io';
-import '../../providers/notification_provider.dart';
-import '../../screens/notifications/notification_screen.dart';
-import '../../widgets/notification_badge.dart';
-import '../../screens/bookings/all_bookings_screen.dart';
-import '../../screens/bookings/today_bookings_screen.dart';
-import '../../screens/bookings/booking_details_screen.dart';
-import '../../services/mock_data_service.dart';
-import '../../models/booking.dart';
-import '../../screens/banner/banner_management_screen.dart';
-import '../../providers/analytics_provider.dart';
-import '../../screens/farms/farms_screen.dart';
-import '../../screens/bookings/bookings_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -35,18 +28,16 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  Map<String, dynamic> _stats = {};
   bool _isLoading = true;
-  List<Map<String, dynamic>> _banners = [];
-  int _activeUsers = 0;
   int _currentBannerIndex = 0;
-  final _mockDataService = MockDataService();
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      // await _loadData();
       _loadData();
+      // await updateFcmToken();
     });
   }
 
@@ -54,20 +45,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      // Fetch analytics data
       await context.read<AnalyticsProvider>().fetchDashboardAnalytics();
-      final analyticsData = context.read<AnalyticsProvider>().dashboardData;
-
-      setState(() {
-        _stats = {
-          'totalBookings': analyticsData['totalBookings'] ?? 0,
-          'totalRevenue': analyticsData['totalRevenue'] ?? 0,
-          'totalSales': analyticsData['totalSales'] ?? 0,
-          'activeFarms': analyticsData['activeFarms'] ?? 0,
-        };
-        _activeUsers = analyticsData['activeUsersToday'] ?? 0;
-      });
-
       // Fetch farms
       try {
         await context.read<FarmProvider>().fetchFarms();
@@ -101,11 +79,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> updateFcmToken() async {
+    setState(() {
+      _isLoading = true;
+    });
+    try {
+      final AuthProvider authProvider = Provider.of<AuthProvider>(
+        context,
+        listen: false,
+      );
+      await authProvider.updateFcmToken();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
   Future<void> _handleLogout() async {
-    final shouldLogout = await showDialog<bool>(
+    final bool? shouldLogout = await showDialog<bool>(
       context: context,
       builder:
-          (context) => AlertDialog(
+          (BuildContext context) => AlertDialog(
             title: const Text('Logout'),
             content: const Text('Are you sure you want to logout?'),
             actions: [
@@ -128,7 +125,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Navigate to login and clear all previous routes
           Navigator.of(
             context,
-          ).pushNamedAndRemoveUntil('/login', (route) => false);
+          ).pushNamedAndRemoveUntil('/login', (Route route) => false);
         }
       } catch (e) {
         if (mounted) {
@@ -141,272 +138,345 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildBannerSection() {
-    return Consumer<BannerProvider>(builder: (context, bannerProvider, child) {
-      return Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              Color.fromARGB(255, 8, 43, 91),
-              Color.fromARGB(255, 42, 79, 157),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              blurRadius: 25,
-              offset: const Offset(0, 12),
+    return Consumer<BannerProvider>(
+      builder: (
+        BuildContext context,
+        BannerProvider bannerProvider,
+        Widget? child,
+      ) {
+        return Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                Color.fromARGB(255, 8, 43, 91),
+                Color.fromARGB(255, 42, 79, 157),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-          ],
-        ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: MediaQuery.of(context).size.width * 0.06,
-            vertical: MediaQuery.of(context).size.height * 0.03,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Title and Description
-              Padding(
-                padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).size.height * 0.02),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Banner Management',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        fontSize: 28,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    SizedBox(height: MediaQuery.of(context).size.height * 0.01),
-                    Text(
-                      'Manage your promotional banners effortlessly and beautifully',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Colors.white.withOpacity(0.8),
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
-                ),
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.2),
+                blurRadius: 25,
+                offset: const Offset(0, 12),
               ),
-              // Add Banner Button
-              Padding(
-                padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).size.height * 0.02),
-                child: Center(
-                  child: SizedBox(
-                    width: MediaQuery.of(context).size.width * 0.7,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const BannerManagementScreen(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.add, size: 20),
-                      label: const Text('Add Banner', style: TextStyle(fontSize: 16)),
-                      style: ElevatedButton.styleFrom(
-                        foregroundColor: Colors.blue,
-
-                        backgroundColor: Colors.white.withOpacity(0.8),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: MediaQuery.of(context).size.width * 0.06,
-                          vertical: MediaQuery.of(context).size.height * 0.015,
-                        ),
-                        elevation: 15,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Loading or Empty State Display
-              if (bannerProvider.isLoading)
-                Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(MediaQuery.of(context).size.height * 0.03),
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 4,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              else if (bannerProvider.banners.isEmpty)
-                Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(MediaQuery.of(context).size.height * 0.02),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.image_outlined,
-                          size: MediaQuery.of(context).size.width * 0.2,
-                          color: Colors.white.withOpacity(0.5),
-                        ),
-                        SizedBox(height: MediaQuery.of(context).size.height * 0.02),
-                        Text(
-                          'No banners available',
-                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            color: Colors.white.withOpacity(0.9),
-                            fontSize: 24,
-                          ),
-                        ),
-                        SizedBox(height: MediaQuery.of(context).size.height * 0.01),
-                        Text(
-                          'Click "Add Banner" to create your first banner.',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withOpacity(0.6),
-                            fontSize: 16,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                Column(children: [_buildBannerCarousel()]), // Your existing banner carousel logic
             ],
           ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildBannerCarousel() {
-    return Consumer<BannerProvider>(builder: (context, bannerProvider, child) {
-      final activeBanners =
-      bannerProvider.banners.where((banner) => banner.isActive).toList();
-
-      if (activeBanners.isEmpty) {
-        return const SizedBox.shrink();
-      }
-
-      return Column(
-        children: [
-          FlutterCarousel(
-            items: activeBanners.map((banner) {
-              return Builder(
-                builder: (BuildContext context) {
-                  return Container(
-                    width: MediaQuery.of(context).size.width * 0.99,
-                    margin: EdgeInsets.symmetric(
-                      horizontal: MediaQuery.of(context).size.width * 0.01,
-                      vertical: MediaQuery.of(context).size.width * 0.02,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CachedNetworkImage(
-                            imageUrl: getGoogleDriveImageUrl(banner.image),
-                            fit: BoxFit.cover,
-                            placeholder: (context, url) => Container(
-                              color: Theme.of(context).colorScheme.surfaceVariant,
-                              child: const Center(child: CircularProgressIndicator()),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.of(context).size.width * 0.06,
+              vertical: MediaQuery.of(context).size.height * 0.03,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Title and Description
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(context).size.height * 0.02,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Banner Management',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          fontSize: 28,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      SizedBox(
+                        height: MediaQuery.of(context).size.height * 0.01,
+                      ),
+                      Text(
+                        'Manage your promotional banners effortlessly and beautifully',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: Colors.white.withOpacity(0.8),
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Add Banner Button
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(context).size.height * 0.02,
+                  ),
+                  child: Center(
+                    child: SizedBox(
+                      width: MediaQuery.of(context).size.width * 0.7,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder:
+                                  (BuildContext context) =>
+                                      const BannerManagementScreen(),
                             ),
-                            errorWidget: (context, url, error) => Container(
-                              color: Theme.of(context).colorScheme.surfaceVariant,
-                              child: Icon(
-                                Icons.error,
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+                          );
+                        },
+                        icon: const Icon(Icons.add, size: 20),
+                        label: const Text(
+                          'Add Banner',
+                          style: TextStyle(fontSize: 16),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          foregroundColor: Colors.blue,
+
+                          backgroundColor: Colors.white.withOpacity(0.8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          padding: EdgeInsets.symmetric(
+                            horizontal:
+                                MediaQuery.of(context).size.width * 0.06,
+                            vertical:
+                                MediaQuery.of(context).size.height * 0.015,
+                          ),
+                          elevation: 15,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Loading or Empty State Display
+                if (bannerProvider.isLoading)
+                  Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(
+                        MediaQuery.of(context).size.height * 0.03,
+                      ),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 4,
+                        color: Colors.white,
+                      ),
+                    ),
+                  )
+                else if (bannerProvider.banners.isEmpty)
+                  Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(
+                        MediaQuery.of(context).size.height * 0.02,
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.image_outlined,
+                            size: MediaQuery.of(context).size.width * 0.2,
+                            color: Colors.white.withOpacity(0.5),
+                          ),
+                          SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.02,
+                          ),
+                          Text(
+                            'No banners available',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.headlineSmall?.copyWith(
+                              color: Colors.white.withOpacity(0.9),
+                              fontSize: 24,
                             ),
                           ),
-                          Container(
-                            alignment: Alignment.bottomLeft,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [
-                                  Colors.black.withOpacity(0.5),
-                                  Colors.transparent,
-                                ],
-                              ),
+                          SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.01,
+                          ),
+                          Text(
+                            'Click "Add Banner" to create your first banner.',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.copyWith(
+                              color: Colors.white.withOpacity(0.6),
+                              fontSize: 16,
                             ),
-                            child: Text(
-                              banner.title,
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
-                            ),
+                            textAlign: TextAlign.center,
                           ),
                         ],
                       ),
                     ),
-                  );
-                },
-              );
-            }).toList(),
-            options: CarouselOptions(
-              showIndicator: false,
-              height: 150, // <<<<<<<<<< HERE: Fix height to small value like 80
-              enlargeCenterPage: true,
-              autoPlay: true,
-              autoPlayCurve: Curves.easeInOut,
-              enableInfiniteScroll: true,
-              autoPlayAnimationDuration: const Duration(milliseconds: 800),
-              viewportFraction: 0.9,
-              aspectRatio: 16 / 4, // optional: makes it more wide looking
-              onPageChanged: (index, reason) {
-                setState(() {
-                  _currentBannerIndex = index;
-                });
-              },
+                  )
+                else
+                  Column(children: [_buildBannerCarousel()]),
+                // Your existing banner carousel logic
+              ],
             ),
           ),
-          SizedBox(height: MediaQuery.of(context).size.height * 0.02),
-          // Single, modern indicator with different color
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: activeBanners.asMap().entries.map((entry) {
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: _currentBannerIndex == entry.key
-                    ? MediaQuery.of(context).size.width * 0.05
-                    : MediaQuery.of(context).size.width * 0.03,
-                height: _currentBannerIndex == entry.key
-                    ? MediaQuery.of(context).size.width * 0.05
-                    : MediaQuery.of(context).size.width * 0.03,
-                margin: EdgeInsets.symmetric(
-                  horizontal: MediaQuery.of(context).size.width * 0.015,
-                ),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _currentBannerIndex == entry.key
-                      ? Colors.blue // Change to a different color
-                      : Colors.blue.withOpacity(0.4),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      );
-    });
+        );
+      },
+    );
+  }
+
+  Widget _buildBannerCarousel() {
+    return Consumer<BannerProvider>(
+      builder: (
+        BuildContext context,
+        BannerProvider bannerProvider,
+        Widget? child,
+      ) {
+        final activeBanners =
+            bannerProvider.banners.where((banner) => banner.isActive).toList();
+
+        if (activeBanners.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Column(
+          children: [
+            FlutterCarousel(
+              items:
+                  activeBanners.map((banner) {
+                    return Builder(
+                      builder: (BuildContext context) {
+                        return Container(
+                          width: MediaQuery.of(context).size.width * 0.99,
+                          margin: EdgeInsets.symmetric(
+                            horizontal:
+                                MediaQuery.of(context).size.width * 0.01,
+                            vertical: MediaQuery.of(context).size.width * 0.02,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                CachedNetworkImage(
+                                  imageUrl: getGoogleDriveImageUrl(
+                                    banner.image,
+                                  ),
+                                  fit: BoxFit.cover,
+                                  placeholder:
+                                      (BuildContext context, String url) =>
+                                          Container(
+                                            color:
+                                                Theme.of(
+                                                  context,
+                                                ).colorScheme.surfaceVariant,
+                                            child: const Center(
+                                              child:
+                                                  CircularProgressIndicator(),
+                                            ),
+                                          ),
+                                  errorWidget:
+                                      (
+                                        BuildContext context,
+                                        String url,
+                                        Object error,
+                                      ) => Container(
+                                        color:
+                                            Theme.of(
+                                              context,
+                                            ).colorScheme.surfaceVariant,
+                                        child: Icon(
+                                          Icons.error,
+                                          color:
+                                              Theme.of(
+                                                context,
+                                              ).colorScheme.error,
+                                        ),
+                                      ),
+                                ),
+                                Container(
+                                  alignment: Alignment.bottomLeft,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.bottomCenter,
+                                      end: Alignment.topCenter,
+                                      colors: [
+                                        Colors.black.withOpacity(0.5),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                  child: Text(
+                                    banner.title,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  }).toList(),
+              options: CarouselOptions(
+                showIndicator: false,
+                height: 150,
+                // <<<<<<<<<< HERE: Fix height to small value like 80
+                enlargeCenterPage: true,
+                autoPlay: true,
+                autoPlayCurve: Curves.easeInOut,
+                enableInfiniteScroll: true,
+                autoPlayAnimationDuration: const Duration(milliseconds: 800),
+                viewportFraction: 0.9,
+                aspectRatio: 16 / 4,
+                // optional: makes it more wide looking
+                onPageChanged: (int index, CarouselPageChangedReason reason) {
+                  setState(() {
+                    _currentBannerIndex = index;
+                  });
+                },
+              ),
+            ),
+            SizedBox(height: MediaQuery.of(context).size.height * 0.02),
+            // Single, modern indicator with different color
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children:
+                  activeBanners.asMap().entries.map((entry) {
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width:
+                          _currentBannerIndex == entry.key
+                              ? MediaQuery.of(context).size.width * 0.05
+                              : MediaQuery.of(context).size.width * 0.03,
+                      height:
+                          _currentBannerIndex == entry.key
+                              ? MediaQuery.of(context).size.width * 0.05
+                              : MediaQuery.of(context).size.width * 0.03,
+                      margin: EdgeInsets.symmetric(
+                        horizontal: MediaQuery.of(context).size.width * 0.015,
+                      ),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color:
+                            _currentBannerIndex == entry.key
+                                ? Colors
+                                    .blue // Change to a different color
+                                : Colors.blue.withOpacity(0.4),
+                      ),
+                    );
+                  }).toList(),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isTablet = screenWidth > 600;
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final bool isTablet = screenWidth > 600;
 
     return Scaffold(
       appBar: AppBar(
@@ -422,7 +492,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 const Icon(Icons.notifications),
                 Consumer<NotificationProvider>(
-                  builder: (context, provider, child) {
+                  builder: (
+                    BuildContext context,
+                    NotificationProvider provider,
+                    Widget? child,
+                  ) {
                     if (provider.unreadCount > 0) {
                       return Positioned(
                         right: 0,
@@ -457,7 +531,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const NotificationScreen(),
+                  builder: (BuildContext context) => const NotificationScreen(),
                 ),
               );
             },
@@ -474,42 +548,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: RefreshIndicator(
         onRefresh: _loadData,
         child:
-        _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SafeArea(
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildActiveUsers(),
-                  const SizedBox(height: 15),
-                  // Stats Cards
-                  _buildStatsGrid(isTablet),
-                  const SizedBox(height: 15),
+            _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : SafeArea(
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildActiveUsers(),
+                          const SizedBox(height: 15),
+                          // Stats Cards
+                          _buildStatsGrid(isTablet),
+                          const SizedBox(height: 15),
 
-                  _buildBannerSection(),
-                  const SizedBox(height: 15),
+                          _buildBannerSection(),
+                          const SizedBox(height: 15),
 
-                  // Today's Bookings
-                  _buildTodayBookings(),
+                          // Today's Bookings
+                          _buildTodayBookings(),
 
-                  // Active Users
-                ],
-              ),
-            ),
-          ),
-        ),
+                          // Active Users
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
       ),
     );
   }
 
   Widget _buildStatsGrid(bool isTablet) {
     return Consumer<AnalyticsProvider>(
-      builder: (context, analyticsProvider, child) {
-        final analytics = analyticsProvider.dashboardData;
+      builder: (
+        BuildContext context,
+        AnalyticsProvider analyticsProvider,
+        Widget? child,
+      ) {
+        final Map<String, dynamic> analytics = analyticsProvider.dashboardData;
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -520,7 +598,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             mainAxisSpacing: 8,
           ),
           itemCount: 4,
-          itemBuilder: (context, index) {
+          itemBuilder: (BuildContext context, int index) {
             switch (index) {
               case 0:
                 return GestureDetector(
@@ -528,7 +606,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const FarmsScreen(),
+                        builder: (BuildContext context) => const FarmsScreen(),
                       ),
                     );
                   },
@@ -548,7 +626,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const BookingsScreen(),
+                        builder:
+                            (BuildContext context) => const BookingsScreen(),
                       ),
                     );
                   },
@@ -596,11 +675,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTodayBookings() {
-    final colorScheme = Theme.of(context).colorScheme;
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     return Consumer<BookingStatusProvider>(
-      builder: (context, bookingStatusProvider, child) {
-        final todayBookings = bookingStatusProvider.todayBookings;
+      builder: (
+        BuildContext context,
+        BookingStatusProvider bookingStatusProvider,
+        Widget? child,
+      ) {
+        final List<Booking> todayBookings = bookingStatusProvider.todayBookings;
 
         return Card(
           elevation: 2,
@@ -662,7 +745,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: todayBookings.length,
-                    itemBuilder: (context, index) {
+                    itemBuilder: (BuildContext context, int index) {
                       final booking = todayBookings[index];
                       return GestureDetector(
                         onTap: () {
@@ -670,7 +753,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             context,
                             MaterialPageRoute(
                               builder:
-                                  (context) =>
+                                  (BuildContext context) =>
                                       BookingDetailsScreen(booking: booking),
                             ),
                           );
@@ -689,7 +772,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildActiveUsers() {
     return Consumer<AnalyticsProvider>(
-      builder: (context, analyticsProvider, child) {
+      builder: (
+        BuildContext context,
+        AnalyticsProvider analyticsProvider,
+        Widget? child,
+      ) {
         final activeUsers =
             analyticsProvider.dashboardData['activeUsersToday'] ?? 0;
         return Card(
@@ -761,36 +848,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Color _getStatusColor(String? status) {
-    switch (status?.toLowerCase()) {
-      case 'confirmed':
-        return Colors.green;
-      case 'cancelled':
-        return Colors.red;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  String _getStatusText(String? status) {
-    switch (status?.toLowerCase()) {
-      case 'confirmed':
-        return 'Confirmed';
-      case 'cancelled':
-        return 'Cancelled';
-      default:
-        return 'Unknown';
-    }
-  }
-
-
-
   void _navigateToTodayBookings() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => TodayBookingsScreen(
-        bookingStatusProvider: Provider.of<BookingStatusProvider>(context, listen: false),
-      )),
+      MaterialPageRoute(
+        builder:
+            (BuildContext context) => TodayBookingsScreen(
+              bookingStatusProvider: Provider.of<BookingStatusProvider>(
+                context,
+                listen: false,
+              ),
+            ),
+      ),
     );
   }
 
@@ -835,46 +904,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
-  Widget _buildStatsSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Overview',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 16),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 3,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 1.5,
-          children: [
-            _buildStatsCard(
-              'Total Bookings',
-              _stats['totalBookings'] ?? 0,
-              Icons.calendar_today,
-            ),
-            _buildStatsCard(
-              'Total Revenue',
-              _stats['totalRevenue'] ?? 0.0,
-              Icons.attach_money,
-            ),
-            _buildStatsCard(
-              'Total Income',
-              _stats['totalIncome'] ?? 0.0,
-              Icons.account_balance_wallet,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
 class _StatCard extends StatelessWidget {
@@ -894,7 +923,7 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bookingStatusProvider = Provider.of<BookingStatusProvider>(context, listen: false);
+    Provider.of<BookingStatusProvider>(context, listen: false);
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -961,10 +990,10 @@ class _TodayBookingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final dateFormat = DateFormat('MMM dd, yyyy');
-    final timeFormat = DateFormat('hh:mm a');
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final DateFormat dateFormat = DateFormat('MMM dd, yyyy');
+    final DateFormat timeFormat = DateFormat('hh:mm a');
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -985,7 +1014,9 @@ class _TodayBookingCard extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => BookingDetailsScreen(booking: booking),
+              builder:
+                  (BuildContext context) =>
+                      BookingDetailsScreen(booking: booking),
             ),
           );
         },
@@ -1042,7 +1073,6 @@ class _TodayBookingCard extends StatelessWidget {
                   ),
                 ],
               ),
-
               const SizedBox(height: 16),
 
               /// Booking Info Row
@@ -1058,10 +1088,8 @@ class _TodayBookingCard extends StatelessWidget {
                   ),
                 ],
               ),
-
               const SizedBox(height: 16),
               const Divider(height: 1),
-
               const SizedBox(height: 16),
 
               /// Check-in, Check-out, and Payment Row
@@ -1070,7 +1098,8 @@ class _TodayBookingCard extends StatelessWidget {
                 children: [
                   _buildInfoBlock(
                     title: "Check-in",
-                    date: booking.checkinDatetime,
+                    date: booking.checkInDatetime,
+                    time: booking.checkinTime,
                     dateFormat: dateFormat,
                     timeFormat: timeFormat,
                     textTheme: textTheme,
@@ -1079,6 +1108,7 @@ class _TodayBookingCard extends StatelessWidget {
                   _buildInfoBlock(
                     title: "Check-out",
                     date: booking.checkoutDatetime,
+                    time: booking.checkoutTime,
                     dateFormat: dateFormat,
                     timeFormat: timeFormat,
                     textTheme: textTheme,
@@ -1096,6 +1126,7 @@ class _TodayBookingCard extends StatelessWidget {
 
   Widget _buildInfoBlock({
     required String title,
+    required String time,
     required DateTime date,
     required DateFormat dateFormat,
     required DateFormat timeFormat,
@@ -1108,7 +1139,7 @@ class _TodayBookingCard extends StatelessWidget {
         Text(title, style: _labelStyle(textTheme, colorScheme)),
         Text(dateFormat.format(date), style: textTheme.bodyMedium),
         Text(
-          timeFormat.format(date),
+          time,
           style: textTheme.bodySmall?.copyWith(
             color: colorScheme.onSurface.withOpacity(0.6),
           ),

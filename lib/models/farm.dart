@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 class Farm {
@@ -16,14 +15,12 @@ class Farm {
   final String propertyType;
   final int gatheringCapacity;
   final int sleepingCapacity;
-  // final int bathrooms;
   final int acBedroom;
   final int bedrooms;
   final int capacity;
   final String checkInTime;
   final String checkOutTime;
   final Availability? availability;
-  // final int? securityDeposit;
   final List<String> amenities;
   final Contact contact;
   final Address address;
@@ -51,14 +48,12 @@ class Farm {
     required this.propertyType,
     required this.gatheringCapacity,
     required this.sleepingCapacity,
-    // required this.bathrooms,
     required this.acBedroom,
     required this.bedrooms,
     required this.capacity,
     required this.checkInTime,
     required this.checkOutTime,
     this.availability,
-     // this.securityDeposit,
     required this.amenities,
     required this.contact,
     required this.address,
@@ -84,42 +79,55 @@ class Farm {
       holidayOriginalPrice: json['holidayOriginalPrice'] ?? 0,
       normalDeposit: json['normalDeposit'] ?? 0,
       holidayDeposit: json['holidayDeposit'] ?? 0,
-      area: json['area'] is int
-          ? json['area']
-          : int.tryParse(json['area']?.toString() ?? '0') ?? 0,
+      area:
+          json['area'] is int
+              ? json['area']
+              : int.tryParse(json['area']?.toString() ?? '0') ?? 0,
       propertyType: json['propertyType'] as String? ?? "",
       gatheringCapacity: json['gatheringCapacity'] ?? json['capacity'],
       sleepingCapacity: json['sleepingCapacity'] ?? json['capacity'],
-      // bathrooms: json['bathrooms'] is int
-      //     ? json['bathrooms']
-      //     : int.tryParse(json['bathrooms']?.toString() ?? '0') ?? 0,
-      bedrooms: json['bedrooms'] is int
-          ? json['bedrooms']
-          : int.tryParse(json['bedrooms']?.toString() ?? '0') ?? 0,
-      acBedroom: json['acBedroom'] is int
-          ? json['acBedroom']
-          : int.tryParse(json['acBedroom']?.toString() ?? '0') ?? 0,
-      capacity: json['capacity'] is int
-          ? json['capacity']
-          : int.tryParse(json['capacity']?.toString() ?? '0') ?? 0,
+      bedrooms:
+          json['bedrooms'] is int
+              ? json['bedrooms']
+              : int.tryParse(json['bedrooms']?.toString() ?? '0') ?? 0,
+      acBedroom:
+          json['acBedroom'] is int
+              ? json['acBedroom']
+              : int.tryParse(json['acBedroom']?.toString() ?? '0') ?? 0,
+      capacity:
+          json['capacity'] is int
+              ? json['capacity']
+              : int.tryParse(json['capacity']?.toString() ?? '0') ?? 0,
       checkInTime: json['checkInTime'] as String? ?? "",
       checkOutTime: json['checkOutTime'] as String? ?? "",
-      availability: json['availability'] != null
-          ? Availability.fromJson(json['availability'])
-          : null,
-      // securityDeposit: json['securityDeposit'] is int
-      //     ? json['securityDeposit']
-      //     : int.tryParse(json['securityDeposit']?.toString() ?? '0') ?? 0,
-      amenities: (json['amenities'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      availability:
+          json['availability'] != null
+              ? Availability.fromJson(json['availability'])
+              : null,
+      amenities:
+          (json['amenities'] as List?)
+              ?.map((dynamic e) => e.toString())
+              .toList() ??
+          [],
       contact: Contact.fromJson(json['contact'] ?? {}),
       address: Address.fromJson(json['address'] ?? {}),
       location: Location.fromJson(json['location'] ?? {}),
       houseRules: HouseRules.fromJson(json['houseRules'] ?? {}),
-      images: (json['images'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      images:
+          (json['images'] as List?)
+              ?.map((dynamic e) => e.toString())
+              .toList() ??
+          [],
       video: json['video']?.toString(),
       status: json['status'] as String? ?? "",
-      reviews: (json['reviews'] as List?)?.map((e) => Review.fromJson(e)).toList() ?? [],
-      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+      reviews:
+          (json['reviews'] as List?)
+              ?.map((dynamic e) => Review.fromJson(e))
+              .toList() ??
+          [],
+      createdAt:
+          DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
       ownerName: json['ownerName']?.toString(),
     );
   }
@@ -139,14 +147,12 @@ class Farm {
     'propertyType': propertyType,
     'gatheringCapacity': gatheringCapacity,
     'sleepingCapacity': sleepingCapacity,
-    // 'bathrooms': bathrooms,
     'bedrooms': bedrooms,
     'acBedroom': acBedroom,
     'capacity': capacity,
     'checkInTime': checkInTime,
     'checkOutTime': checkOutTime,
     'availability': availability?.toJson(),
-    // 'securityDeposit': securityDeposit,
     'amenities': amenities,
     'contact': contact.toJson(),
     'address': address.toJson(),
@@ -155,7 +161,7 @@ class Farm {
     'images': images,
     'video': video,
     'status': status,
-    'reviews': reviews.map((e) => e.toJson()).toList(),
+    'reviews': reviews.map((Review e) => e.toJson()).toList(),
     'createdAt': createdAt.toIso8601String(),
     'ownerName': ownerName,
   };
@@ -169,8 +175,8 @@ class Availability {
 
   factory Availability.fromJson(Map<String, dynamic> json) {
     return Availability(
-      startDate: DateTime.tryParse(json['startDate'])??DateTime.now(),
-      endDate: DateTime.tryParse(json['endDate'])??DateTime.now(),
+      startDate: DateTime.tryParse(json['startDate']) ?? DateTime.now(),
+      endDate: DateTime.tryParse(json['endDate']) ?? DateTime.now(),
     );
   }
 
@@ -248,8 +254,8 @@ class Location {
   Location({required this.latitude, required this.longitude});
 
   factory Location.fromJson(Map<String, dynamic> json) {
-    final lat = json['latitude'];
-    final lng = json['longitude'];
+    final dynamic lat = json['latitude'];
+    final dynamic lng = json['longitude'];
     return Location(
       latitude:
           (lat is num)

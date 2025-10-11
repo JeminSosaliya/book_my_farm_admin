@@ -990,6 +990,11 @@ class _FarmDetailScreenState extends State<FarmDetailScreen> {
                   'Bedrooms',
                   '${_farmData!['bedrooms']} rooms',
                   Icons.bedroom_parent,
+                ),  const Divider(),
+                _buildCapacityRow(
+                  'Ac Bedrooms',
+                  '${_farmData!['acBedroom']} rooms',
+                  Icons.bedroom_parent,
                 ),
                 const Divider(),
                 _buildCapacityRow(

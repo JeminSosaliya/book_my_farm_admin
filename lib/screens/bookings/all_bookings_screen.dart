@@ -50,7 +50,7 @@ class _AllBookingsScreenState extends State<AllBookingsScreen> {
 
     switch (_selectedFilter) {
       case 'today':
-        return _bookings.where((booking) => booking.isCheckinToday()).toList();
+        return _bookings.where((booking) => booking.isCheckInToday()).toList();
       case 'upcoming':
         return _bookings.where((booking) => booking.isUpcoming()).toList();
       case 'past':
@@ -239,7 +239,7 @@ class _AllBookingsScreenState extends State<AllBookingsScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        DateFormat('MMM').format(booking.checkinDatetime),
+                        DateFormat('MMM').format(booking.checkInDatetime),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -247,7 +247,7 @@ class _AllBookingsScreenState extends State<AllBookingsScreen> {
                         ),
                       ),
                       Text(
-                        DateFormat('dd').format(booking.checkinDatetime),
+                        DateFormat('dd').format(booking.checkInDatetime),
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
@@ -284,7 +284,7 @@ class _AllBookingsScreenState extends State<AllBookingsScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Check-in: ${DateFormat('hh:mm a').format(booking.checkinDatetime)}',
+                            'Check-in: ${DateFormat('hh:mm a').format(booking.checkInDatetime)}',
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey[600],

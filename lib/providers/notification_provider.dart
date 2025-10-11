@@ -1,7 +1,8 @@
+import 'package:book_my_farm_admin/models/notification.dart';
+import 'package:book_my_farm_admin/utils/constants.dart';
+import 'package:book_my_farm_admin/utils/dio_client.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import '../models/notification.dart';
-import '../utils/dio_client.dart';
-import '../utils/constants.dart';
 import 'dart:developer';
 
 class NotificationProvider with ChangeNotifier {
@@ -13,9 +14,14 @@ class NotificationProvider with ChangeNotifier {
   static const int _itemsPerPage = 10;
 
   List<NotificationModel> get notifications => _notifications;
+
   bool get isLoading => _isLoading;
+
   String? get error => _error;
-  int get unreadCount => _notifications.where((n) => !n.isRead).length;
+
+  int get unreadCount =>
+      _notifications.where((NotificationModel n) => !n.isRead).length;
+
   bool get hasMorePages => _currentPage < _totalPages;
 
   Future<void> fetchNotifications({bool refresh = false}) async {
@@ -23,27 +29,24 @@ class NotificationProvider with ChangeNotifier {
       _currentPage = 1;
       _notifications = [];
     }
-
     if (_isLoading || (!refresh && _currentPage > _totalPages)) return;
-
     _isLoading = true;
     notifyListeners();
-
     try {
-      final response = await DioClient.instance.get(
+      final Response response = await DioClient.instance.get(
         '${ApiConfig.BASE_URL}${ApiConfig.NOTIFICATIONS_ENDPOINT}',
         queryParameters: {'page': _currentPage, 'limit': _itemsPerPage},
       );
 
       if (response.statusCode == 200 && response.data['status'] == 'success') {
-        final data = response.data['data'];
+        final dynamic data = response.data['data'];
         final List<dynamic> notificationsData = data['notifications'];
-        final pagination = data['pagination'];
+        final dynamic pagination = data['pagination'];
 
         _totalPages = pagination['pages'];
 
-        final newNotifications =
-            notificationsData.map((notif) {
+        final List<NotificationModel> newNotifications =
+            notificationsData.map((dynamic notif) {
               return NotificationModel(
                 id: notif['_id'],
                 title: notif['title'],
@@ -54,13 +57,11 @@ class NotificationProvider with ChangeNotifier {
                 data: notif['data'],
               );
             }).toList();
-
         if (refresh) {
           _notifications = newNotifications;
         } else {
           _notifications.addAll(newNotifications);
         }
-
         _currentPage++;
         _error = null;
       } else {
@@ -77,8 +78,9 @@ class NotificationProvider with ChangeNotifier {
 
   Future<void> markAsRead(String id) async {
     try {
-      // TODO: Implement API call to mark notification as read
-      final index = _notifications.indexWhere((n) => n.id == id);
+      final int index = _notifications.indexWhere(
+        (NotificationModel n) => n.id == id,
+      );
       if (index != -1) {
         _notifications[index] = NotificationModel(
           id: _notifications[index].id,
@@ -98,9 +100,8 @@ class NotificationProvider with ChangeNotifier {
 
   Future<void> markAllAsRead() async {
     try {
-      // TODO: Implement API call to mark all notifications as read
       _notifications =
-          _notifications.map((notification) {
+          _notifications.map((NotificationModel notification) {
             return NotificationModel(
               id: notification.id,
               title: notification.title,
@@ -119,8 +120,7 @@ class NotificationProvider with ChangeNotifier {
 
   Future<void> deleteNotification(String id) async {
     try {
-      // TODO: Implement API call to delete notification
-      _notifications.removeWhere((n) => n.id == id);
+      _notifications.removeWhere((NotificationModel n) => n.id == id);
       notifyListeners();
     } catch (e) {
       log('Error deleting notification: $e');

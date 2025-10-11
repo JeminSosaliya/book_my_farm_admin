@@ -321,7 +321,7 @@ class MockDataService {
   
   Future<List<Booking>> getTodayCheckins() async {
     final allBookings = await getBookings();
-    return allBookings.where((booking) => booking.isCheckinToday()).toList();
+    return allBookings.where((booking) => booking.isCheckInToday()).toList();
   }
   
   Future<List<Booking>> getUpcomingBookings() async {

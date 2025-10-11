@@ -1,8 +1,8 @@
+import 'package:book_my_farm_admin/providers/banner_provider.dart';
+import 'package:book_my_farm_admin/utils/image_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/banner_provider.dart';
 import '../../models/banner.dart' as models;
-import '../../utils/image_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -15,16 +15,15 @@ class BannerManagementScreen extends StatefulWidget {
 }
 
 class _BannerManagementScreenState extends State<BannerManagementScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _imageUrlController = TextEditingController();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _titleController = TextEditingController();
   bool _isActive = true;
   File? _imageFile;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
       context.read<BannerProvider>().fetchBanners();
     });
   }
@@ -54,12 +53,13 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
   Future<void> _submitForm() async {
     if (_formKey.currentState!.validate() && _imageFile != null) {
       try {
-        final banner = models.Banner(
+        final models.Banner banner = models.Banner(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           title: _titleController.text,
           description: '',
-          image: '', // This will be set by the API
-          status: _isActive ? 'active' : 'inactive',
+          image: '',
+          // status: _isActive ? 'active' : 'inactive',
+          status: 'active',
           link: '',
           order: 0,
           createdAt: DateTime.now(),
@@ -70,7 +70,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
           throw Exception('Please select an image');
         }
 
-        final success = await context.read<BannerProvider>().addBanner(
+        final bool success = await context.read<BannerProvider>().addBanner(
           banner,
           imageFile: _imageFile!,
         );
@@ -113,19 +113,24 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Banner Management'),  forceMaterialTransparency: true,),
+      appBar: AppBar(
+        title: const Text('Banner Management'),
+        forceMaterialTransparency: true,
+      ),
       body: Consumer<BannerProvider>(
-        builder: (context, bannerProvider, child) {
+        builder: (
+          BuildContext context,
+          BannerProvider bannerProvider,
+          Widget? child,
+        ) {
           if (bannerProvider.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
-
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Add Banner Form
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -145,7 +150,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                               labelText: 'Banner Title',
                               border: OutlineInputBorder(),
                             ),
-                            validator: (value) {
+                            validator: (String? value) {
                               if (value == null || value.isEmpty) {
                                 return 'Please enter a title';
                               }
@@ -186,20 +191,20 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                                       ),
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              const Text('Active'),
-                              Switch(
-                                value: _isActive,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _isActive = value;
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
+                          // const SizedBox(height: 16),
+                          // Row(
+                          //   children: [
+                          //     const Text('Active'),
+                          //     Switch(
+                          //       value: _isActive,
+                          //       onChanged: (bool value) {
+                          //         setState(() {
+                          //           _isActive = value;
+                          //         });
+                          //       },
+                          //     ),
+                          //   ],
+                          // ),
                           const SizedBox(height: 16),
                           ElevatedButton(
                             onPressed: _submitForm,
@@ -217,139 +222,251 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: bannerProvider.banners.length,
-                  itemBuilder: (context, index) {
-                    final banner = bannerProvider.banners[index];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      child: Column(
-                        children: [
-                          CachedNetworkImage(
-                            imageUrl: getGoogleDriveImageUrl(banner.image),
-                            height: 200,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            placeholder:
-                                (context, url) => Container(
-                                  color: Colors.grey[300],
-                                  child: const Center(
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                ),
-                            errorWidget: (context, url, error) {
-                              print('Error loading image: $url - $error');
-                              return Container(
-                                color: Colors.grey[300],
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.error_outline,
-                                      color:
-                                          Theme.of(context).colorScheme.error,
-                                      size: 32,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Failed to load image',
-                                      style: TextStyle(
-                                        color:
-                                            Theme.of(context).colorScheme.error,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  banner.title,
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'Status: ${banner.isActive ? 'Active' : 'Inactive'}',
-                                      style: TextStyle(
-                                        color:
-                                            banner.isActive
-                                                ? Colors.green
-                                                : Colors.red,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete),
-                                      onPressed: () async {
-                                        final confirm = await showDialog<bool>(
-                                          context: context,
-                                          builder:
-                                              (context) => AlertDialog(
-                                                title: const Text(
-                                                  'Delete Banner',
-                                                ),
-                                                content: const Text(
-                                                  'Are you sure you want to delete this banner?',
-                                                ),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed:
-                                                        () => Navigator.pop(
-                                                          context,
-                                                          false,
-                                                        ),
-                                                    child: const Text('Cancel'),
-                                                  ),
-                                                  TextButton(
-                                                    onPressed:
-                                                        () => Navigator.pop(
-                                                          context,
-                                                          true,
-                                                        ),
-                                                    child: const Text('Delete'),
-                                                  ),
-                                                ],
-                                              ),
-                                        );
-
-                                        if (confirm == true && mounted) {
-                                          final success = await bannerProvider
-                                              .deleteBanner(banner.id);
-                                          if (success && mounted) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Banner deleted successfully',
-                                                ),
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ],
+                bannerProvider.banners.isEmpty
+                    ? Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(
+                          MediaQuery.of(context).size.height * 0.02,
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.image_outlined,
+                              size: MediaQuery.of(context).size.width * 0.2,
+                              color: Colors.grey.withOpacity(0.5),
                             ),
-                          ),
-                        ],
+                            SizedBox(
+                              height: MediaQuery.of(context).size.height * 0.02,
+                            ),
+                            Text(
+                              'No banners available',
+                              style: Theme.of(
+                                context,
+                              ).textTheme.headlineSmall?.copyWith(
+                                color: Colors.grey.withOpacity(0.9),
+                                fontSize: 24,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                ),
+                    )
+                    : ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: bannerProvider.banners.length,
+                      itemBuilder: (BuildContext context, int index) {
+                        final models.Banner banner =
+                            bannerProvider.banners[index];
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          child: Column(
+                            children: [
+                              CachedNetworkImage(
+                                imageUrl: getGoogleDriveImageUrl(banner.image),
+                                height: 200,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                placeholder:
+                                    (BuildContext context, String url) =>
+                                        Container(
+                                          color: Colors.grey[300],
+                                          child: const Center(
+                                            child: CircularProgressIndicator(),
+                                          ),
+                                        ),
+                                errorWidget: (
+                                  BuildContext context,
+                                  String url,
+                                  Object error,
+                                ) {
+                                  print('Error loading image: $url - $error');
+                                  return Container(
+                                    color: Colors.grey[300],
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.error_outline,
+                                          color:
+                                              Theme.of(
+                                                context,
+                                              ).colorScheme.error,
+                                          size: 32,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Failed to load image',
+                                          style: TextStyle(
+                                            color:
+                                                Theme.of(
+                                                  context,
+                                                ).colorScheme.error,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          banner.title,
+                                          style:
+                                              Theme.of(
+                                                context,
+                                              ).textTheme.titleMedium,
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.delete),
+                                          onPressed: () async {
+                                            final bool?
+                                            confirm = await showDialog<bool>(
+                                              context: context,
+                                              builder:
+                                                  (
+                                                    BuildContext context,
+                                                  ) => AlertDialog(
+                                                    title: const Text(
+                                                      'Delete Banner',
+                                                    ),
+                                                    content: const Text(
+                                                      'Are you sure you want to delete this banner?',
+                                                    ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed:
+                                                            () => Navigator.pop(
+                                                              context,
+                                                              false,
+                                                            ),
+                                                        child: const Text(
+                                                          'Cancel',
+                                                        ),
+                                                      ),
+                                                      TextButton(
+                                                        onPressed:
+                                                            () => Navigator.pop(
+                                                              context,
+                                                              true,
+                                                            ),
+                                                        child: const Text(
+                                                          'Delete',
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                            );
+
+                                            if (confirm == true && mounted) {
+                                              final bool success =
+                                                  await bannerProvider
+                                                      .deleteBanner(banner.id);
+                                              if (success && mounted) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Banner deleted successfully',
+                                                    ),
+                                                  ),
+                                                );
+                                              }
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    // const SizedBox(height: 8),
+                                    // Row(
+                                    //   mainAxisAlignment:
+                                    //       MainAxisAlignment.spaceBetween,
+                                    //   children: [
+                                    //     Text(
+                                    //       'Status: ${banner.isActive ? 'Active' : 'Inactive'}',
+                                    //       style: TextStyle(
+                                    //         color:
+                                    //             banner.isActive
+                                    //                 ? Colors.green
+                                    //                 : Colors.red,
+                                    //       ),
+                                    //     ),
+                                    //     IconButton(
+                                    //       icon: const Icon(Icons.delete),
+                                    //       onPressed: () async {
+                                    //         final bool?
+                                    //         confirm = await showDialog<bool>(
+                                    //           context: context,
+                                    //           builder:
+                                    //               (
+                                    //                 BuildContext context,
+                                    //               ) => AlertDialog(
+                                    //                 title: const Text(
+                                    //                   'Delete Banner',
+                                    //                 ),
+                                    //                 content: const Text(
+                                    //                   'Are you sure you want to delete this banner?',
+                                    //                 ),
+                                    //                 actions: [
+                                    //                   TextButton(
+                                    //                     onPressed:
+                                    //                         () => Navigator.pop(
+                                    //                           context,
+                                    //                           false,
+                                    //                         ),
+                                    //                     child: const Text('Cancel'),
+                                    //                   ),
+                                    //                   TextButton(
+                                    //                     onPressed:
+                                    //                         () => Navigator.pop(
+                                    //                           context,
+                                    //                           true,
+                                    //                         ),
+                                    //                     child: const Text('Delete'),
+                                    //                   ),
+                                    //                 ],
+                                    //               ),
+                                    //         );
+                                    //
+                                    //         if (confirm == true && mounted) {
+                                    //           final bool success =
+                                    //               await bannerProvider.deleteBanner(
+                                    //                 banner.id,
+                                    //               );
+                                    //           if (success && mounted) {
+                                    //             ScaffoldMessenger.of(
+                                    //               context,
+                                    //             ).showSnackBar(
+                                    //               const SnackBar(
+                                    //                 content: Text(
+                                    //                   'Banner deleted successfully',
+                                    //                 ),
+                                    //               ),
+                                    //             );
+                                    //           }
+                                    //         }
+                                    //       },
+                                    //     ),
+                                    //   ],
+                                    // ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
               ],
             ),
           );
