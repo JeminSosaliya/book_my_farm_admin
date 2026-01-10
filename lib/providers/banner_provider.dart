@@ -13,9 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/banner.dart' as app_banner;
 
 class BannerProvider with ChangeNotifier {
-  final AuthProvider _authProvider;
-
-  BannerProvider(this._authProvider);
+  BannerProvider(AuthProvider authProvider);
 
   List<app_banner.Banner> _banners = [];
   bool _isLoading = false;
@@ -170,5 +168,13 @@ class BannerProvider with ChangeNotifier {
       print('Error deleting banner: $e');
       return false;
     }
+  }
+
+  /// Reset provider state on logout
+  void resetState() {
+    _banners = [];
+    _isLoading = false;
+    _error = null;
+    notifyListeners();
   }
 }

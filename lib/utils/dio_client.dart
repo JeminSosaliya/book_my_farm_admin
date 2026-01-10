@@ -3,6 +3,7 @@ import 'dart:developer' as dev;
 import 'constants.dart';
 import 'dart:convert';
 import 'dart:developer';
+import '../services/auth_error_handler.dart';
 
 class DioClient {
   static Dio? _dio;
@@ -78,6 +79,13 @@ class DioClient {
             '📥 HEADERS:\n${_prettyJson(response.headers.map)}\n'
             '📦 DATA:\n${_prettyJson(response.data)}',
           );
+
+          // Check for authentication errors
+          if (AuthErrorHandler.isAuthError(response.statusCode, response.data)) {
+            log('🚨 Authentication error detected in response, initiating logout...');
+            AuthErrorHandler.handleAuthError();
+          }
+
           return handler.next(response);
         },
         onError: (DioException e, ErrorInterceptorHandler handler) {
@@ -95,6 +103,14 @@ class DioClient {
           errorMessage += '💬 ERROR MESSAGE: ${e.message}\n';
 
           _logInfo(errorMessage, error: e, stackTrace: e.stackTrace);
+
+          // Check for authentication errors
+          if (e.response != null &&
+              AuthErrorHandler.isAuthError(
+                  e.response!.statusCode, e.response!.data)) {
+            log('🚨 Authentication error detected in error response, initiating logout...');
+            AuthErrorHandler.handleAuthError();
+          }
 
           // Handle specific error cases
           if (e.type == DioExceptionType.connectionTimeout ||

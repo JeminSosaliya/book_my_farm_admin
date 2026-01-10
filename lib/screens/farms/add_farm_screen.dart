@@ -69,7 +69,7 @@ class _AddFarmScreenState extends State<AddFarmScreen> {
   List<Map<String, dynamic>> _locationSuggestions = [];
   final String _googleApiKey = 'AIzaSyBdRPuueSVnNx8rHl0IEmppFePEmQc5ml4';
   final LatLng _defaultLatLng = const LatLng(20.5937, 78.9629);
-  TimeOfDay _checkInTime = const TimeOfDay(hour: 6, minute: 0);
+  TimeOfDay _checkInTime = const TimeOfDay(hour: 18, minute: 0);
   TimeOfDay _checkOutTime = const TimeOfDay(hour: 17, minute: 0);
   String _selectedPropertyType = 'Farm House';
   final List<String> _propertyTypes = [

@@ -178,7 +178,7 @@ class FarmProvider with ChangeNotifier {
       _farms = [];
       rethrow;
     } finally {
-      notifyListeners();
+      notifyListeners();  
     }
   }
 
@@ -210,5 +210,11 @@ class FarmProvider with ChangeNotifier {
       log('Error activating farm: $e');
       rethrow;
     }
+  }
+
+  /// Reset provider state on logout
+  void resetState() {
+    _farms = [];
+    notifyListeners();
   }
 }

@@ -94,4 +94,12 @@ class BookingProvider with ChangeNotifier {
       _safeNotifyListeners();
     }
   }
+
+  /// Reset provider state on logout
+  void resetState() {
+    _bookings = [];
+    _filters = null;
+    _isLoading = false;
+    _safeNotifyListeners();
+  }
 }

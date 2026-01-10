@@ -45,7 +45,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      await context.read<AnalyticsProvider>().fetchDashboardAnalytics();
+      String? response =
+          await context.read<AnalyticsProvider>().fetchDashboardAnalytics();
+      if (response == "Please authenticate") {
+
+      }
       // Fetch farms
       try {
         await context.read<FarmProvider>().fetchFarms();
@@ -72,9 +76,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() => _isLoading = false);
       if (mounted) {
         log('Error loading data: $e');
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error loading data: $e')));
+        // ScaffoldMessenger.of(
+        //   context,
+        // ).showSnackBar(SnackBar(content: Text('Error loading data: $e')));
       }
     }
   }

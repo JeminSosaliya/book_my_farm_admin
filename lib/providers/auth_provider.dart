@@ -100,13 +100,32 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<void> logout() async {
-    notifyListeners();
-    await _clearAuthState();
-    _token = null;
-    _userData = null;
-    _user = null;
-    DioClient.setAuthToken('');
-    notifyListeners();
+    try {
+      log('🔐 AuthProvider logout called');
+      notifyListeners();
+      
+      // Clear SharedPreferences
+      await _clearAuthState();
+      
+      // Reset all in-memory state
+      _token = null;
+      _userData = null;
+      _user = null;
+      
+      // Clear auth token from DioClient
+      DioClient.setAuthToken('');
+      
+      log('✅ AuthProvider logout completed');
+      notifyListeners();
+    } catch (e) {
+      log('❌ Error during AuthProvider logout: $e');
+      // Still reset local state even if clearing fails
+      _token = null;
+      _userData = null;
+      _user = null;
+      DioClient.setAuthToken('');
+      notifyListeners();
+    }
   }
 
   Future<String?> getToken() async {

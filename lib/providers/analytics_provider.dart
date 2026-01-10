@@ -10,10 +10,12 @@ class AnalyticsProvider with ChangeNotifier {
   String? _error;
 
   bool get isLoading => _isLoading;
+
   Map<String, dynamic> get dashboardData => _dashboardData;
+
   String? get error => _error;
 
-  Future<void> fetchDashboardAnalytics() async {
+  Future<String?> fetchDashboardAnalytics() async {
     try {
       _isLoading = true;
       notifyListeners();
@@ -25,15 +27,34 @@ class AnalyticsProvider with ChangeNotifier {
       if (response.statusCode == 200 && response.data['success'] == true) {
         _dashboardData = response.data['data'];
         _error = null;
+        return "Success";
       } else {
-        _error = 'Failed to fetch analytics data';
+        if (response.data.containsKey("error") &&
+            response.data["error"].toString().toLowerCase().contains(
+              "please authenticate",
+            )) {
+          return "Please authenticate";
+        } else {
+          log('Failed to fetch analytics data: ${response.data['message']}');
+          _error = 'Failed to fetch analytics data';
+          return "Failed";
+        }
       }
     } catch (e) {
       log('Error fetching dashboard analytics: $e');
       _error = e.toString();
+      return "Error";
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Reset provider state on logout
+  void resetState() {
+    _dashboardData = {};
+    _isLoading = false;
+    _error = null;
+    notifyListeners();
   }
 }

@@ -44,6 +44,13 @@ class BookingStatusProvider with ChangeNotifier {
     await _updateBookingStatuses();
   }
 
+  /// Reset provider state on logout
+  void resetState() {
+    _statusUpdateTimer?.cancel();
+    _todayBookings = [];
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _statusUpdateTimer?.cancel();

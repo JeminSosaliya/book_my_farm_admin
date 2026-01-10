@@ -4,6 +4,7 @@ import 'package:book_my_farm_admin/firebase.dart';
 import 'package:book_my_farm_admin/screens/login_screen.dart';
 import 'package:book_my_farm_admin/screens/splash_screen.dart';
 import 'package:book_my_farm_admin/services/config_service.dart';
+import 'package:book_my_farm_admin/services/auth_error_handler.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -92,6 +93,11 @@ class MyApp extends StatelessWidget {
         '/admin_dashboard': (BuildContext context) => const AdminDashboard(),
         '/banner_management':
             (BuildContext context) => const BannerManagementScreen(),
+      },
+      builder: (BuildContext context, Widget? child) {
+        // Initialize AuthErrorHandler with app context
+        AuthErrorHandler.initialize(context);
+        return child ?? const SizedBox.shrink();
       },
     );
   }

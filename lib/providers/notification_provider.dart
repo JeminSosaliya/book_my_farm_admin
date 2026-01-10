@@ -126,4 +126,14 @@ class NotificationProvider with ChangeNotifier {
       log('Error deleting notification: $e');
     }
   }
+
+  /// Reset provider state on logout
+  void resetState() {
+    _notifications = [];
+    _isLoading = false;
+    _error = null;
+    _currentPage = 1;
+    _totalPages = 1;
+    notifyListeners();
+  }
 }
